@@ -1,7 +1,4 @@
-// عدّل القيمتين دول بعد التركيب (الخطوات في README.md)
 window.APP_CONFIG = {
-  // رابط الـ Web App اللي بتاخده من جوجل بعد Deploy (بيبدأ بـ https://script.google.com/macros/s/...)
-  SCRIPT_URL: 'PASTE_WEB_APP_URL_HERE',
-  // Client ID من Google Cloud Console (بينتهي بـ .apps.googleusercontent.com)
-  CLIENT_ID: 'PASTE_GOOGLE_CLIENT_ID_HERE'
+  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwY95EeQLI2N5Q8uEMyJEbi_9cV6AJCNork6fw6tsWpCpHX8x5MtmobV1PU4TSn_Pl_/exec',
+  CLIENT_ID: '592595232265-icdvhsb7n7b4m74jg0gofto4oms4ppha.apps.googleusercontent.com'
 };

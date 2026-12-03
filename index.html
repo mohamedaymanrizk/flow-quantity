@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Flow quantity</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1c1e21;--tx2:#5f6672;--tx3:#8a919c;--bd:#e1e4e8;--bd2:#c4c9d0;--pri:#1c1e21;--onpri:#fff;--acc:#0f6cbd;--accbg:#e5f0fb;--ok:#1b7f4b;--okbg:#e2f4ea;--warn:#8a5a00;--warnbg:#fdf1d6;--bad:#b3261e;--badbg:#fbe7e5;--neu:#eef0f3}
 @media (prefers-color-scheme:dark){:root{--bg:#121316;--card:#1b1d22;--tx:#ececee;--tx2:#a2a8b3;--tx3:#79808c;--bd:#2c2f36;--bd2:#434852;--pri:#ececee;--onpri:#15171a;--acc:#6fb1f2;--accbg:#173149;--ok:#6fd49b;--okbg:#14301f;--warn:#f0c15b;--warnbg:#3a2d0c;--bad:#ff9a92;--badbg:#411b18;--neu:#262930}}
@@ -260,7 +260,7 @@ function enterPumps() {
   return api('dashboard').then(function (res) {
     busy(false);
     if (!res.ok) { if (res.code === 'NET') return go('offline'); return notice(h(res.error)); }
-    S.dash = res; go('pumps');
+    S.dash = res; go('pumps'); warmOcr();
   });
 }
 function boot() {
@@ -447,31 +447,56 @@ function loadTess() {
   });
   return tessP;
 }
-function getWorker() { if (!worker) worker = loadTess().then(function () { return Tesseract.createWorker('eng', 1, { langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int' }); }); return worker; }
+function getWorker() {
+  if (!worker) worker = loadTess().then(function () { return Tesseract.createWorker('eng', 1, { langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int' }); }).catch(function (e) { worker = null; throw e; });
+  return worker;
+}
+// تحميل محرك القراءة في الخلفية أول ما تفتح المضخات، عشان أول تصوير ما يستناش
+function warmOcr() { setTimeout(function () { try { getWorker().catch(function () {}); } catch (e) {} }, 2500); }
 function preprocess(src, sx, sy, sw, sh) {
   var scale = Math.min(2, 900 / sw), w = Math.max(10, Math.round(sw * scale)), hh = Math.max(10, Math.round(sh * scale)), pad2 = 24;
   var c = document.createElement('canvas'); c.width = w + pad2 * 2; c.height = hh + pad2 * 2;
   var x = c.getContext('2d', { willReadFrequently: true });
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(src, sx, sy, sw, sh, pad2, pad2, w, hh);
-  var img = x.getImageData(0, 0, c.width, c.height), d = img.data, hist = new Array(256).fill(0), i;
-  for (i = 0; i < d.length; i += 4) { var g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]); d[i] = g; hist[g]++; }
+  var img = x.getImageData(0, 0, c.width, c.height), d = img.data, hist = new Array(256).fill(0), i, lo = 255, hi = 0, gr = new Uint8Array(c.width * c.height);
+  for (i = 0; i < d.length; i += 4) { var g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]); gr[i / 4] = g; hist[g]++; if (g < lo) lo = g; if (g > hi) hi = g; }
   var total = c.width * c.height, sum = 0, t; for (t = 0; t < 256; t++) sum += t * hist[t];
   var sumB = 0, wB = 0, best = 0, thr = 128;
   for (t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; var wF = total - wB; if (!wF) break; sumB += t * hist[t]; var mB = sumB / wB, mF = (sum - sumB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; thr = t; } }
-  for (i = 0; i < d.length; i += 4) { var b = d[i] > thr ? 255 : 0; d[i] = d[i + 1] = d[i + 2] = b; d[i + 3] = 255; }
-  x.putImageData(img, 0, 0);
-  return c;
+  function make(fn) {
+    var o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+    var ox = o.getContext('2d'), im = ox.createImageData(o.width, o.height), p = im.data, k, b;
+    for (k = 0; k < gr.length; k++) { b = fn(gr[k]); p[k * 4] = p[k * 4 + 1] = p[k * 4 + 2] = b; p[k * 4 + 3] = 255; }
+    ox.putImageData(im, 0, 0); return o;
+  }
+  var span = Math.max(1, hi - lo);
+  var bin = make(function (g) { return g > thr ? 255 : 0; });
+  var dark = 0; for (i = 0; i < gr.length; i += 7) if (gr[i] <= thr) dark++;
+  // لو معظم الصورة غامقة (أرقام فاتحة على خلفية غامقة) نقلبها عشان تبقى أرقام سوداء على أبيض
+  var main = dark * 7 > total / 2 ? make(function (g) { return g > thr ? 0 : 255; }) : bin;
+  var gray = make(function (g) { return Math.round((g - lo) * 255 / span); });
+  var inv = make(function (g) { return 255 - Math.round((g - lo) * 255 / span); });
+  c.width = c.height = 0;
+  return [main, gray, inv, dark * 7 > total / 2 ? bin : make(function (g) { return g > thr ? 0 : 255; })];
 }
 function parseFlow(text) {
   var t = String(text || '').replace(/,/g, '.'), m = t.match(/\d+\.\d+/g) || t.match(/\d+/g) || [];
   for (var i = 0; i < m.length; i++) { var v = parseFloat(m[i]); if (v >= MIN && v <= MAX) return m[i]; }
   return m[0] || '';
 }
-function recognize(canvas, psm) {
-  return getWorker().then(function (w) {
-    return w.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: psm }).then(function () { return w.recognize(canvas); });
-  }).then(function (r) { canvas.width = canvas.height = 0; return parseFlow(r.data.text); });
+function recognize(variants, psm) {
+  var tries = [[0, psm], [1, psm], [2, psm], [3, '6']], i = 0;
+  function free() { variants.forEach(function (cv) { cv.width = cv.height = 0; }); }
+  function next(w) {
+    if (i >= tries.length) { free(); return ''; }
+    var tr = tries[i++];
+    return w.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: tr[1] }).then(function () { return w.recognize(variants[tr[0]]); }).then(function (r) {
+      var val = parseFlow(r.data.text);
+      return /\d/.test(val) ? (free(), val) : next(w);
+    });
+  }
+  return getWorker().then(next);
 }
 function takePhoto() {
   return new Promise(function (resolve) {
@@ -490,8 +515,8 @@ function takePhoto() {
         var sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * sc) / 2, oy = (vr.height - v.videoHeight * sc) / 2;
         var sx = Math.max(0, (fr.left - vr.left - ox) / sc), sy = Math.max(0, (fr.top - vr.top - oy) / sc);
         var sw = Math.min(v.videoWidth - sx, fr.width / sc), sh = Math.min(v.videoHeight - sy, fr.height / sc);
-        var canvas = preprocess(v, sx, sy, sw, sh);
-        done({ canvas: canvas, psm: '7' });
+        var vars = preprocess(v, sx, sy, sw, sh);
+        done({ v: vars, psm: '7' });
       });
     }).catch(function () { resolve(fileFallback()); });
   });
@@ -502,7 +527,7 @@ function fileFallback() {
     inp.onchange = function () {
       var f = inp.files && inp.files[0]; if (!f) return resolve(null);
       var img = new Image(), url = URL.createObjectURL(f);
-      img.onload = function () { var c = preprocess(img, 0, 0, img.width, img.height); URL.revokeObjectURL(url); img.src = ''; resolve({ canvas: c, psm: '6' }); };
+      img.onload = function () { var c = preprocess(img, 0, 0, img.width, img.height); URL.revokeObjectURL(url); img.src = ''; resolve({ v: c, psm: '6' }); };
       img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
       img.src = url;
     };
@@ -614,8 +639,8 @@ var actions = {
     if (!si.open) return notice('التسجيل مقفول الآن. الموعد القادم الساعة ' + si.next + '.');
     takePhoto().then(function (r) {
       if (!r) return;
-      busy(true, 'جاري قراءة الرقم…');
-      recognize(r.canvas, r.psm).then(function (val) { return val; }, function () { return ''; }).then(function (val) {
+      busy(true, worker ? 'جاري قراءة الرقم…' : 'جاري تجهيز القراءة (أول مرة بتاخد وقت أطول)…');
+      recognize(r.v, r.psm).then(function (val) { return val; }, function () { return ''; }).then(function (val) {
         busy(false);
         S.pv = { value: val, valve: '', captured: true }; render();
         if (!val) notice('تعذرت قراءة الرقم. أدخل القيمة يدوياً أو صوّر تاني.');

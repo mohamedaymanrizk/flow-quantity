@@ -90,10 +90,10 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .wpad{height:80px}.wit{height:40px;line-height:40px;scroll-snap-align:center}
 .cam{position:fixed;inset:0;background:#000;z-index:90;display:flex;flex-direction:column}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cam .frame{position:absolute;left:8%;right:8%;top:38%;height:18%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 100vmax rgba(0,0,0,.5)}
+.cam .frame{position:absolute;left:6%;right:6%;top:32%;height:26%;border:4px solid #ffd54a;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);z-index:2;pointer-events:none}
 .cam .ctl{position:absolute;left:0;right:0;bottom:0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;color:#fff}
-.cam .live{position:absolute;left:8%;right:8%;top:58%;text-align:center;color:#fff;font-size:30px;font-weight:700;direction:ltr;text-shadow:0 1px 6px #000;min-height:40px}.cam .live.ok{color:#7CFC9A}.cam .live.bad{font-size:15px;color:#ffb4a9;direction:rtl}
-.cam .tip{position:absolute;left:0;right:0;top:30%;text-align:center;color:#fff;font-size:15px}
+.cam .live{position:absolute;left:8%;right:8%;top:62%;z-index:3;text-align:center;color:#fff;font-size:30px;font-weight:700;direction:ltr;text-shadow:0 1px 6px #000;min-height:40px}.cam .live.ok{color:#7CFC9A}.cam .live.bad{font-size:15px;color:#ffb4a9;direction:rtl}
+.cam .tip{position:absolute;left:0;right:0;top:24%;z-index:3;text-align:center;color:#fff;font-size:15px}
 .cam .shot{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25)}
 .cam .cb{background:none;border:0;color:#fff;font-size:15px;padding:10px;min-width:64px}
 </style>
@@ -502,10 +502,10 @@ function recognize(variants, psm) {
 }
 var LIVE_LOCAL = false; // القراءة المحلية المستمرة (Tesseract) متوقفة؛ القراءة الأساسية بالذكاء الاصطناعي عند الضغط على زر التصوير
 function toJpeg(src, sx, sy, sw, sh) {
-  var sc = Math.min(1, 800 / sw), c = document.createElement('canvas');
+  var sc = Math.min(1, 1000 / sw), c = document.createElement('canvas');
   c.width = Math.max(10, Math.round(sw * sc)); c.height = Math.max(10, Math.round(sh * sc));
   c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  var u = c.toDataURL('image/jpeg', 0.72); c.width = c.height = 0; return u;
+  var u = c.toDataURL('image/jpeg', 0.8); c.width = c.height = 0; return u;
 }
 function strictFlow(text) {
   var t = String(text || '').replace(/,/g, '.').replace(/\s/g, '');
@@ -529,7 +529,7 @@ function takePhoto() {
         var sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * sc) / 2, oy = (vr.height - v.videoHeight * sc) / 2;
         var sx = Math.max(0, (fr.left - vr.left - ox) / sc), sy = Math.max(0, (fr.top - vr.top - oy) / sc);
         var sw = Math.min(v.videoWidth - sx, fr.width / sc), sh = Math.min(v.videoHeight - sy, fr.height / sc);
-        var px = sw * 0.2, py = sh * 0.35, ex = Math.max(0, sx - px), ey = Math.max(0, sy - py);
+        var px = sw * 0.12, py = sh * 0.45, ex = Math.max(0, sx - px), ey = Math.max(0, sy - py);
         crop.jpg = toJpeg(v, ex, ey, Math.min(v.videoWidth - ex, sw + 2 * px), Math.min(v.videoHeight - ey, sh + 2 * py));
         return preprocess(v, sx, sy, sw, sh);
       }
@@ -690,14 +690,16 @@ var actions = {
       if (r.auto) { S.pv = { value: r.value, valve: '', captured: true }; render(); var f0 = document.getElementById('f-val'); if (f0) f0.focus(); return; }
       busy(true, 'جاري قراءة الرقم…');
       var ai = (r.jpg && CFG.SCRIPT_URL !== 'DEMO') ? api('ocr', { image: r.jpg }) : Promise.resolve({ ok: false });
+      var why = '';
       ai.then(function (res) {
+        why = !res ? '' : !res.ok ? (res.code === 'NET' ? 'مفيش نت' : 'خطأ من السيرفر: ' + (res.error || '')) : res.noKey ? 'مفتاح Gemini مش مضاف في Apps Script' : res.failed ? 'Gemini رفض الطلب: ' + (res.why || '') : (res.value ? '' : 'Gemini ما قدرش يقرأ الرقم من الصورة');
         if (res && res.ok && res.value) { r.v.forEach(function (cv) { cv.width = cv.height = 0; }); return res.value; }
         // مفيش مفتاح ذكاء اصطناعي أو فشل: نرجع للقراءة المحلية
         return recognize(r.v, r.psm).then(function (val) { return val; }, function () { return ''; });
       }).then(function (val) {
         busy(false);
         S.pv = { value: val, valve: '', captured: true }; render();
-        if (!val) notice('تعذرت قراءة الرقم. أدخل القيمة يدوياً أو صوّر تاني.');
+        if (!val) notice('تعذرت قراءة الرقم' + (why ? ' (' + why + ')' : '') + '. أدخل القيمة يدوياً أو صوّر تاني.');
         var f = document.getElementById('f-val'); if (f) f.focus();
       });
     });

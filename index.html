@@ -92,6 +92,7 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cam .frame{position:absolute;left:8%;right:8%;top:38%;height:18%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 100vmax rgba(0,0,0,.5)}
 .cam .ctl{position:absolute;left:0;right:0;bottom:0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;color:#fff}
+.cam .live{position:absolute;left:8%;right:8%;top:58%;text-align:center;color:#fff;font-size:30px;font-weight:700;direction:ltr;text-shadow:0 1px 6px #000;min-height:40px}.cam .live.ok{color:#7CFC9A}.cam .live.bad{font-size:15px;color:#ffb4a9;direction:rtl}
 .cam .tip{position:absolute;left:0;right:0;top:30%;text-align:center;color:#fff;font-size:15px}
 .cam .shot{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25)}
 .cam .cb{background:none;border:0;color:#fff;font-size:15px;padding:10px;min-width:64px}
@@ -477,8 +478,9 @@ function preprocess(src, sx, sy, sw, sh) {
   var main = dark * 7 > total / 2 ? make(function (g) { return g > thr ? 0 : 255; }) : bin;
   var gray = make(function (g) { return Math.round((g - lo) * 255 / span); });
   var inv = make(function (g) { return 255 - Math.round((g - lo) * 255 / span); });
+  var alt = dark * 7 > total / 2 ? bin : make(function (g) { return g > thr ? 0 : 255; });
   c.width = c.height = 0;
-  return [main, gray, inv, dark * 7 > total / 2 ? bin : make(function (g) { return g > thr ? 0 : 255; })];
+  return [main, gray, inv, alt];
 }
 function parseFlow(text) {
   var t = String(text || '').replace(/,/g, '.'), m = t.match(/\d+\.\d+/g) || t.match(/\d+/g) || [];
@@ -498,26 +500,61 @@ function recognize(variants, psm) {
   }
   return getWorker().then(next);
 }
+function strictFlow(text) {
+  var t = String(text || '').replace(/,/g, '.').replace(/\s/g, '');
+  if (!/^\d{1,2}\.\d{1,3}$/.test(t)) return '';
+  var v = parseFloat(t); return (v >= MIN && v <= MAX) ? t : '';
+}
 function takePhoto() {
   return new Promise(function (resolve) {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return resolve(fileFallback());
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (stream) {
       var d = document.createElement('div'); d.className = 'cam';
-      d.innerHTML = '<video playsinline muted autoplay></video><div class="tip">ضع الرقم الكبير داخل الإطار</div><div class="frame"></div><div class="ctl"><button class="cb" data-c="x">إلغاء</button><button class="shot" data-c="s" aria-label="التقاط"></button><span style="min-width:64px"></span></div>';
+      d.innerHTML = '<video playsinline muted autoplay></video><div class="tip">وجّه الإطار على الرقم، وهيتقرأ لوحده</div><div class="frame"></div><div class="live" id="live">جاري تجهيز القراءة…</div><div class="ctl"><button class="cb" data-c="x">إلغاء</button><button class="shot" data-c="s" aria-label="التقاط"></button><span style="min-width:64px"></span></div>';
       document.body.appendChild(d);
-      var v = d.querySelector('video'); v.srcObject = stream;
-      function done(val) { stream.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; d.remove(); resolve(val); }
-      d.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-c]'); if (!b) return;
-        if (b.dataset.c === 'x') return done(null);
-        if (!v.videoWidth) return;
+      var v = d.querySelector('video'), live = d.querySelector('#live'), alive = true, last = '', cnt = 0, NEED = 3;
+      v.srcObject = stream;
+      function done(val) { alive = false; stream.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; d.remove(); resolve(val); }
+      function setLive(t, cls) { live.textContent = t; live.className = 'live' + (cls ? ' ' + cls : ''); }
+      function crop() {
+        if (!v.videoWidth) return null;
         var vr = v.getBoundingClientRect(), fr = d.querySelector('.frame').getBoundingClientRect();
         var sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * sc) / 2, oy = (vr.height - v.videoHeight * sc) / 2;
         var sx = Math.max(0, (fr.left - vr.left - ox) / sc), sy = Math.max(0, (fr.top - vr.top - oy) / sc);
         var sw = Math.min(v.videoWidth - sx, fr.width / sc), sh = Math.min(v.videoHeight - sy, fr.height / sc);
-        var vars = preprocess(v, sx, sy, sw, sh);
+        return preprocess(v, sx, sy, sw, sh);
+      }
+      function free(vars) { vars.forEach(function (cv) { cv.width = cv.height = 0; }); }
+      // قراءة مستمرة: نقرأ الإطار كل لحظة، ولما نفس الرقم يتكرر 3 مرات ورا بعض نقبله تلقائياً
+      function tick() {
+        if (!alive) return;
+        var vars = crop();
+        if (!vars) return setTimeout(tick, 300);
+        getWorker().then(function (w) {
+          if (!alive) { free(vars); return; }
+          return w.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: '7' }).then(function () { return w.recognize(vars[0]); }).then(function (r) {
+            free(vars);
+            if (!alive) return;
+            var val = strictFlow(r.data.text);
+            if (!val) { last = ''; cnt = 0; setLive('ثبّت الكاميرا على الرقم'); }
+            else if (val === last) { cnt++; } else { last = val; cnt = 1; }
+            if (val) {
+              setLive(val + '  (' + cnt + '/' + NEED + ')', 'ok');
+              if (cnt >= NEED) { try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} return done({ value: val, auto: true }); }
+            }
+            setTimeout(tick, 150);
+          });
+        }).catch(function () { if (alive) setLive('تعذر تحميل القراءة التلقائية. اضغط زر التصوير أو اكتب الرقم يدوياً.', 'bad'); });
+      }
+      d.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-c]'); if (!b) return;
+        if (b.dataset.c === 'x') return done(null);
+        var vars = crop(); if (!vars) return;
         done({ v: vars, psm: '7' });
       });
+      v.addEventListener('playing', function () { setTimeout(tick, 400); });
+      if (v.readyState >= 3) setTimeout(tick, 400);
+      getWorker().catch(function () {});
     }).catch(function () { resolve(fileFallback()); });
   });
 }
@@ -639,6 +676,7 @@ var actions = {
     if (!si.open) return notice('التسجيل مقفول الآن. الموعد القادم الساعة ' + si.next + '.');
     takePhoto().then(function (r) {
       if (!r) return;
+      if (r.auto) { S.pv = { value: r.value, valve: '', captured: true }; render(); var f0 = document.getElementById('f-val'); if (f0) f0.focus(); return; }
       busy(true, worker ? 'جاري قراءة الرقم…' : 'جاري تجهيز القراءة (أول مرة بتاخد وقت أطول)…');
       recognize(r.v, r.psm).then(function (val) { return val; }, function () { return ''; }).then(function (val) {
         busy(false);

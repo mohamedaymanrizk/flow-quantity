@@ -90,10 +90,10 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .wpad{height:80px}.wit{height:40px;line-height:40px;scroll-snap-align:center}
 .cam{position:fixed;inset:0;background:#000;z-index:90;display:flex;flex-direction:column}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cam .frame{position:absolute;left:6%;right:6%;top:32%;height:26%;border:4px solid #ffd54a;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);z-index:2;pointer-events:none}
+.cam .frame{position:absolute;left:5%;right:5%;top:18%;aspect-ratio:1.6/1;border:4px solid #ffd54a;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.5);z-index:2;pointer-events:none}
 .cam .ctl{position:absolute;left:0;right:0;bottom:0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;color:#fff}
-.cam .live{position:absolute;left:8%;right:8%;top:62%;z-index:3;text-align:center;color:#fff;font-size:30px;font-weight:700;direction:ltr;text-shadow:0 1px 6px #000;min-height:40px}.cam .live.ok{color:#7CFC9A}.cam .live.bad{font-size:15px;color:#ffb4a9;direction:rtl}
-.cam .tip{position:absolute;left:0;right:0;top:24%;z-index:3;text-align:center;color:#fff;font-size:15px}
+.cam .live{position:absolute;left:6%;right:6%;top:calc(18% + 56.25vw + 16px);z-index:3;text-align:center;color:#fff;font-size:14px;opacity:.9;direction:rtl}
+.cam .tip{position:absolute;left:0;right:0;top:11%;z-index:3;text-align:center;color:#fff;font-size:15px}
 .cam .shot{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25)}
 .cam .cb{background:none;border:0;color:#fff;font-size:15px;padding:10px;min-width:64px}
 </style>
@@ -261,7 +261,7 @@ function enterPumps() {
   return api('dashboard').then(function (res) {
     busy(false);
     if (!res.ok) { if (res.code === 'NET') return go('offline'); return notice(h(res.error)); }
-    S.dash = res; go('pumps'); warmOcr();
+    S.dash = res; go('pumps');
   });
 }
 function boot() {
@@ -309,7 +309,7 @@ function vReauth() {
 function vPumps() {
   var d = S.dash, me = S.me || {}, si = d.slot;
   var cards = d.pumps.map(function (p) {
-    var chip = p.status === 'done' ? '<span class="chip ok">مسجلة</span>' : p.status === 'need' ? '<span class="chip warn">مطلوبة</span>' : p.status === 'locked' ? '<span class="chip mut">مقفولة</span>' : '<span class="chip mut">متوقفة</span>';
+    var chip = p.pending ? '<span class="chip mut">جاري التأكيد…</span>' : p.status === 'done' ? '<span class="chip ok">مسجلة</span>' : p.status === 'need' ? '<span class="chip warn">مطلوبة</span>' : p.status === 'locked' ? '<span class="chip mut">مقفولة</span>' : '<span class="chip mut">متوقفة</span>';
     return '<button class="pcard" data-act="openPump" data-n="' + p.id + '"><div class="row"><b>مضخة ' + p.id + '</b>' + (p.running ? '<span class="ok">شغالة</span>' : '<span class="mut">متوقفة</span>') + '</div>' + chip + '</button>';
   }).join('');
   return '<div class="screen"><div class="top"><div style="flex:1"><h1 style="margin:0">أهلاً ' + h(me.name) + '</h1><small style="color:var(--tx2);font-size:12px">' + h(dayName(d.now)) + ' ' + fD(d.now) + ' · ' + fT(d.now) + '</small></div>' +
@@ -347,13 +347,13 @@ function vPump() {
   var stopBox = run ? tbox('وقت الفصل', 'live', 'حتى الآن', 'اضغط للفصل', 'data-hold="stop" data-act="tapStop"') : (p.stopAt ? tbox('وقت الفصل', 'red', fT(p.stopAt), fD(p.stopAt), 'data-hold="stop" data-act="tapStop"') : tbox('وقت الفصل', 'idle', '--:--', '', 'data-hold="stop" data-act="tapStop"'));
   var canSave = pv.captured && m.ok && vm.ok;
   return '<div class="screen"><div class="card" style="flex:1;display:flex;flex-direction:column">' +
-    '<div class="top"><button class="iconbtn" data-act="toPumps" aria-label="رجوع">' + ic('back') + '</button><h1>مضخة ' + S.pump + '</h1><span class="chip ' + (run ? 'ok' : 'mut') + '">' + (run ? 'شغالة' : 'متوقفة') + '</span></div>' +
+    '<div class="top"><button class="iconbtn" data-act="toPumps" aria-label="رجوع">' + ic('back') + '</button><h1>مضخة ' + S.pump + '</h1><span class="chip ' + (p.pending ? 'mut' : run ? 'ok' : 'mut') + '">' + (p.pending ? 'جاري التأكيد…' : run ? 'شغالة' : 'متوقفة') + '</span></div>' +
     '<div class="grid2" style="margin-bottom:22px">' + startBox + stopBox + '</div>' +
     '<button class="btn" style="min-height:52px" data-act="shoot">' + ic('camera') + 'تصوير العداد</button>' +
     (!run ? '<div class="banner">' + ic('alert', 20) + '<span>المضخة واقفة، مفيش تدفق. لا يمكن تسجيل قراءة.</span></div>' : '') +
     '<label for="f-val">معدل التدفق (م³/ث)</label>' +
     '<input id="f-val" type="text" inputmode="decimal" autocomplete="off" dir="ltr" style="text-align:right" ' + (pv.captured ? '' : 'disabled placeholder="صوّر العداد أولاً"') + ' value="' + h(pv.value) + '">' +
-    '<div class="fmsg' + (m.bad ? ' bad' : '') + '" id="fmsg">' + (pv.captured ? fmsgHtml(m) : '') + '</div>' +
+    '<div class="fmsg' + (m.bad ? ' bad' : '') + '" id="fmsg">' + (pv.captured ? fmsgHtml(m) : '') + '</div>' + (pv.ocrMs ? '<small style="color:var(--tx2);font-size:12px">اتقرا من الصورة في ' + (pv.ocrMs / 1000).toFixed(1) + ' ث، راجعه مع شاشة العداد قبل الحفظ</small>' : '') +
     '<label for="f-valve">نسبة فتح المحبس (%)</label>' +
     '<input id="f-valve" type="text" inputmode="decimal" autocomplete="off" dir="ltr" style="text-align:right" ' + (pv.captured ? '' : 'disabled placeholder="بعد التصوير"') + ' value="' + h(pv.valve) + '">' +
     '<div class="fmsg' + (vm.bad ? ' bad' : '') + '" id="vmsg">' + (pv.captured ? fmsgHtml(vm) : '') + '</div>' +
@@ -440,73 +440,16 @@ function syncLoginFields() {
 function setErr(t) { var e = document.getElementById('err'); if (e) e.textContent = t || ''; }
 
 /* ---------- الكاميرا وقراءة الرقم (على الموبايل، والصورة لا تُحفظ) ---------- */
-var tessP = null, worker = null;
-function loadTess() {
-  if (window.Tesseract) return Promise.resolve();
-  if (!tessP) tessP = new Promise(function (res, rej) {
-    var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = res; s.onerror = function () { tessP = null; rej(new Error('load')); }; document.head.appendChild(s);
-  });
-  return tessP;
-}
-function getWorker() {
-  if (!worker) worker = loadTess().then(function () { return Tesseract.createWorker('eng', 1, { langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int' }); }).catch(function (e) { worker = null; throw e; });
-  return worker;
-}
-// تحميل محرك القراءة في الخلفية أول ما تفتح المضخات، عشان أول تصوير ما يستناش
-function warmOcr() { setTimeout(function () { try { getWorker().catch(function () {}); } catch (e) {} }, 2500); }
-function preprocess(src, sx, sy, sw, sh) {
-  var scale = Math.min(2, 900 / sw), w = Math.max(10, Math.round(sw * scale)), hh = Math.max(10, Math.round(sh * scale)), pad2 = 24;
-  var c = document.createElement('canvas'); c.width = w + pad2 * 2; c.height = hh + pad2 * 2;
-  var x = c.getContext('2d', { willReadFrequently: true });
-  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(src, sx, sy, sw, sh, pad2, pad2, w, hh);
-  var img = x.getImageData(0, 0, c.width, c.height), d = img.data, hist = new Array(256).fill(0), i, lo = 255, hi = 0, gr = new Uint8Array(c.width * c.height);
-  for (i = 0; i < d.length; i += 4) { var g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]); gr[i / 4] = g; hist[g]++; if (g < lo) lo = g; if (g > hi) hi = g; }
-  var total = c.width * c.height, sum = 0, t; for (t = 0; t < 256; t++) sum += t * hist[t];
-  var sumB = 0, wB = 0, best = 0, thr = 128;
-  for (t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; var wF = total - wB; if (!wF) break; sumB += t * hist[t]; var mB = sumB / wB, mF = (sum - sumB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; thr = t; } }
-  function make(fn) {
-    var o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
-    var ox = o.getContext('2d'), im = ox.createImageData(o.width, o.height), p = im.data, k, b;
-    for (k = 0; k < gr.length; k++) { b = fn(gr[k]); p[k * 4] = p[k * 4 + 1] = p[k * 4 + 2] = b; p[k * 4 + 3] = 255; }
-    ox.putImageData(im, 0, 0); return o;
-  }
-  var span = Math.max(1, hi - lo);
-  var bin = make(function (g) { return g > thr ? 255 : 0; });
-  var dark = 0; for (i = 0; i < gr.length; i += 7) if (gr[i] <= thr) dark++;
-  // لو معظم الصورة غامقة (أرقام فاتحة على خلفية غامقة) نقلبها عشان تبقى أرقام سوداء على أبيض
-  var main = dark * 7 > total / 2 ? make(function (g) { return g > thr ? 0 : 255; }) : bin;
-  var gray = make(function (g) { return Math.round((g - lo) * 255 / span); });
-  var inv = make(function (g) { return 255 - Math.round((g - lo) * 255 / span); });
-  var alt = dark * 7 > total / 2 ? bin : make(function (g) { return g > thr ? 0 : 255; });
-  c.width = c.height = 0;
-  return [main, gray, inv, alt];
-}
-function parseFlow(text) {
-  var t = String(text || '').replace(/,/g, '.'), m = t.match(/\d+\.\d+/g) || t.match(/\d+/g) || [];
-  for (var i = 0; i < m.length; i++) { var v = parseFloat(m[i]); if (v >= MIN && v <= MAX) return m[i]; }
-  return m[0] || '';
-}
-function recognize(variants, psm) {
-  var tries = [[0, psm], [1, psm], [2, psm], [3, '6']], i = 0;
-  function free() { variants.forEach(function (cv) { cv.width = cv.height = 0; }); }
-  function next(w) {
-    if (i >= tries.length) { free(); return ''; }
-    var tr = tries[i++];
-    return w.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: tr[1] }).then(function () { return w.recognize(variants[tr[0]]); }).then(function (r) {
-      var val = parseFlow(r.data.text);
-      return /\d/.test(val) ? (free(), val) : next(w);
-    });
-  }
-  return getWorker().then(next);
-}
-var LIVE_LOCAL = false; // القراءة المحلية المستمرة (Tesseract) متوقفة؛ القراءة الأساسية بالذكاء الاصطناعي عند الضغط على زر التصوير
+// القراءة الأساسية بالذكاء الاصطناعي (Gemini عبر السيرفر). مفيش OCR محلي: لو فشل نطلب إعادة التصوير أو الإدخال اليدوي.
+var OCR_W = Number(CFG.OCR_WIDTH) || 720;       // عرض الصورة المرسلة بالبكسل بعد القص (قابل للتغيير من config.js: OCR_WIDTH)
+var OCR_Q = 0.85;                               // جودة JPEG
 function toJpeg(src, sx, sy, sw, sh) {
-  var sc = Math.min(1, 1000 / sw), c = document.createElement('canvas');
+  var sc = Math.min(1, OCR_W / sw), c = document.createElement('canvas');
   c.width = Math.max(10, Math.round(sw * sc)); c.height = Math.max(10, Math.round(sh * sc));
   c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  var u = c.toDataURL('image/jpeg', 0.8); c.width = c.height = 0; return u;
+  var u = c.toDataURL('image/jpeg', OCR_Q); c.width = c.height = 0; return u;
 }
+// تحقق من الرقم قبل قبوله: رقم عشري فيه نقطة، ضمن 0 إلى 15
 function strictFlow(text) {
   var t = String(text || '').replace(/,/g, '.').replace(/\s/g, '');
   if (!/^\d{1,2}\.\d{1,3}$/.test(t)) return '';
@@ -515,57 +458,32 @@ function strictFlow(text) {
 function takePhoto() {
   return new Promise(function (resolve) {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return resolve(fileFallback());
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (stream) {
+    // الفلاش مقفول دايماً. لو الجهاز بيدعم الإضاءة بيظهر زرار اختياري يشغلها المشغل بنفسه.
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(function (stream) {
       var d = document.createElement('div'); d.className = 'cam';
-      d.innerHTML = '<video playsinline muted autoplay></video><div class="tip">حط الرقم الكبير جوه الإطار وثبّت الكاميرا</div><div class="frame"></div><div class="live" id="live"></div><div class="ctl"><button class="cb" data-c="x">إلغاء</button><button class="shot" data-c="s" aria-label="التقاط"></button><span style="min-width:64px"></span></div>';
+      d.innerHTML = '<video playsinline muted autoplay></video><div class="tip">ظبّط الإطار على شاشة العداد البيضاء كلها</div><div class="frame"><i></i></div><div class="live">لازم يظهر Volumetric flow rate والرقم ووحدة m3/s</div>' +
+        '<div class="ctl"><button class="cb" data-c="x">إلغاء</button><button class="shot" data-c="s" aria-label="التقاط"></button><button class="cb" data-c="t" id="torchbtn" style="visibility:hidden">إضاءة</button></div>';
       document.body.appendChild(d);
-      var v = d.querySelector('video'), live = d.querySelector('#live'), alive = true, last = '', cnt = 0, NEED = 3;
+      var v = d.querySelector('video'), track = stream.getVideoTracks()[0], torchOn = false;
       v.srcObject = stream;
-      function done(val) { alive = false; stream.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; d.remove(); resolve(val); }
-      function setLive(t, cls) { live.textContent = t; live.className = 'live' + (cls ? ' ' + cls : ''); }
-      function crop() {
+      try { var caps = track.getCapabilities ? track.getCapabilities() : {}; if (caps.torch) d.querySelector('#torchbtn').style.visibility = 'visible'; } catch (e) { /* مفيش دعم */ }
+      function done(val) { try { if (torchOn) track.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {} stream.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; d.remove(); resolve(val); }
+      function cropJpeg() {
         if (!v.videoWidth) return null;
         var vr = v.getBoundingClientRect(), fr = d.querySelector('.frame').getBoundingClientRect();
         var sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * sc) / 2, oy = (vr.height - v.videoHeight * sc) / 2;
-        var sx = Math.max(0, (fr.left - vr.left - ox) / sc), sy = Math.max(0, (fr.top - vr.top - oy) / sc);
-        var sw = Math.min(v.videoWidth - sx, fr.width / sc), sh = Math.min(v.videoHeight - sy, fr.height / sc);
-        var px = sw * 0.12, py = sh * 0.45, ex = Math.max(0, sx - px), ey = Math.max(0, sy - py);
-        crop.jpg = toJpeg(v, ex, ey, Math.min(v.videoWidth - ex, sw + 2 * px), Math.min(v.videoHeight - ey, sh + 2 * py));
-        return preprocess(v, sx, sy, sw, sh);
-      }
-      function free(vars) { vars.forEach(function (cv) { cv.width = cv.height = 0; }); }
-      // قراءة مستمرة: نقرأ الإطار كل لحظة، ولما نفس الرقم يتكرر 3 مرات ورا بعض نقبله تلقائياً
-      function tick() {
-        if (!alive) return;
-        var vars = crop();
-        if (!vars) return setTimeout(tick, 300);
-        getWorker().then(function (w) {
-          if (!alive) { free(vars); return; }
-          return w.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: '7' }).then(function () { return w.recognize(vars[0]); }).then(function (r) {
-            free(vars);
-            if (!alive) return;
-            var val = strictFlow(r.data.text);
-            if (!val) { last = ''; cnt = 0; setLive('ثبّت الكاميرا على الرقم'); }
-            else if (val === last) { cnt++; } else { last = val; cnt = 1; }
-            if (val) {
-              setLive(val + '  (' + cnt + '/' + NEED + ')', 'ok');
-              if (cnt >= NEED) { try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} return done({ value: val, auto: true }); }
-            }
-            setTimeout(tick, 150);
-          });
-        }).catch(function () { if (alive) setLive('تعذر تحميل القراءة التلقائية. اضغط زر التصوير أو اكتب الرقم يدوياً.', 'bad'); });
+        var sx = (fr.left - vr.left - ox) / sc, sy = (fr.top - vr.top - oy) / sc, sw = fr.width / sc, sh = fr.height / sc;
+        var mx = sw * 0.03, my = sh * 0.03;                      // هامش صغير حوالين الشاشة
+        sx = Math.max(0, sx - mx); sy = Math.max(0, sy - my); sw = Math.min(v.videoWidth - sx, sw + 2 * mx); sh = Math.min(v.videoHeight - sy, sh + 2 * my);
+        return toJpeg(v, sx, sy, sw, sh);
       }
       d.addEventListener('click', function (e) {
         var b = e.target.closest('[data-c]'); if (!b) return;
         if (b.dataset.c === 'x') return done(null);
-        var vars = crop(); if (!vars) return;
-        done({ v: vars, psm: '7', jpg: crop.jpg });
+        if (b.dataset.c === 't') { torchOn = !torchOn; try { track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e2) { torchOn = false; } b.textContent = torchOn ? 'إطفاء الإضاءة' : 'إضاءة'; return; }
+        var j = cropJpeg(); if (!j) return toast('الكاميرا لسه بتجهّز، حاول بعد ثانية');
+        done({ jpg: j });
       });
-      if (LIVE_LOCAL) {
-        v.addEventListener('playing', function () { setTimeout(tick, 400); });
-        if (v.readyState >= 3) setTimeout(tick, 400);
-        getWorker().catch(function () {});
-      } else setLive('وجّه الإطار على الرقم ثم اضغط زر التصوير');
     }).catch(function () { resolve(fileFallback()); });
   });
 }
@@ -575,7 +493,7 @@ function fileFallback() {
     inp.onchange = function () {
       var f = inp.files && inp.files[0]; if (!f) return resolve(null);
       var img = new Image(), url = URL.createObjectURL(f);
-      img.onload = function () { var j = toJpeg(img, 0, 0, img.width, img.height), c = preprocess(img, 0, 0, img.width, img.height); URL.revokeObjectURL(url); img.src = ''; resolve({ v: c, psm: '6', jpg: j }); };
+      img.onload = function () { var j = toJpeg(img, 0, 0, img.width, img.height); URL.revokeObjectURL(url); img.src = ''; resolve({ jpg: j }); };
       img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
       img.src = url;
     };
@@ -621,12 +539,23 @@ function manualTime(kind) {
   if (kind === 'stop' && !p.running) return;
   pickTime(kind === 'start' ? 'وقت التشغيل' : 'وقت الفصل').then(function (ms) { if (ms) doPumpEvent(kind, ms); });
 }
+var pendingOps = 0, lockKeys = {};
+function isPending(id) { var p = S.dash && S.dash.pumps[id - 1]; return !!(p && p.pending); }
+function statusFor(p) { var si = S.dash.slot; if (p.status === 'done') return 'done'; if (!p.running) return 'stopped'; return si.open ? 'need' : 'locked'; }
+// بعد أي فشل: نرجّع الواجهة لحالتها السابقة، وبنسأل السيرفر عن الحالة الفعلية (ممكن العملية تكون اتنفذت والرد ما وصلش)
+function reconcile() { return api('dashboard').then(function (r) { if (r.ok && !pendingOps && (S.view === 'pumps' || S.view === 'pump')) { S.dash = r; render(); } }); }
 function doPumpEvent(kind, at) {
-  busy(true);
-  api(kind === 'start' ? 'pumpStart' : 'pumpStop', { pump: S.pump, at: at }).then(function (res) {
-    busy(false);
-    if (!res.ok) return notice(h(res.error));
-    S.dash = res; S.pv = newPv(); render();
+  var id = S.pump, key = 'ev' + id;
+  if (lockKeys[key]) return;                       // منع الضغط المتكرر
+  lockKeys[key] = true; pendingOps++;
+  var prev = JSON.parse(JSON.stringify(S.dash)), p = S.dash.pumps[id - 1], ts = at || Date.now();
+  // تحديث فوري مؤقت (Optimistic UI)، والسيرفر هو اللي بيأكد
+  if (kind === 'start') { p.running = true; p.startAt = ts; } else { p.running = false; p.stopAt = ts; }
+  p.status = statusFor(p); p.pending = true; render();
+  api(kind === 'start' ? 'pumpStart' : 'pumpStop', { pump: id, at: at }).then(function (res) {
+    lockKeys[key] = false; pendingOps--;
+    if (!res.ok) { S.dash = prev; render(); notice(h(res.error)); if (res.code === 'NET') reconcile(); return; }
+    S.dash = res; if (S.view === 'pump' && S.pump === id) S.pv = newPv(); render();
   });
 }
 
@@ -672,34 +601,34 @@ var actions = {
   openPump: function (t) { S.pump = Number(t.dataset.n); S.pv = newPv(); go('pump'); },
   tapStart: function () {
     if (holdFired) { holdFired = false; return; }
-    var p = S.dash.pumps[S.pump - 1]; if (p.running) return toast('المضخة شغالة بالفعل');
+    var p = S.dash.pumps[S.pump - 1]; if (p.pending) return toast('جاري تأكيد العملية…'); if (p.running) return toast('المضخة شغالة بالفعل');
     doPumpEvent('start');
   },
   tapStop: function () {
     if (holdFired) { holdFired = false; return; }
-    var p = S.dash.pumps[S.pump - 1]; if (!p.running) return;
+    var p = S.dash.pumps[S.pump - 1]; if (p.pending) return toast('جاري تأكيد العملية…'); if (!p.running) return;
     ask('تأكيد فصل مضخة ' + S.pump + '؟', 'تأكيد الفصل', 'رجوع', true).then(function (ok) { if (ok) doPumpEvent('stop'); });
   },
   shoot: function () {
     var p = S.dash.pumps[S.pump - 1], si = S.dash.slot;
+    if (p.pending) return toast('جاري تأكيد العملية…');
     if (!p.running) return;
     if (p.status === 'done') return notice('تم تسجيل هذه الفترة. الموعد القادم الساعة ' + si.next + '.');
     if (!si.open) return notice('التسجيل مقفول الآن. الموعد القادم الساعة ' + si.next + '.');
     takePhoto().then(function (r) {
       if (!r) return;
-      if (r.auto) { S.pv = { value: r.value, valve: '', captured: true }; render(); var f0 = document.getElementById('f-val'); if (f0) f0.focus(); return; }
+      // حالة انتظار مع عدّاد ثواني، وبنقيس الزمن الفعلي للقراءة
+      var t0 = Date.now(), el;
       busy(true, 'جاري قراءة الرقم…');
-      var ai = (r.jpg && CFG.SCRIPT_URL !== 'DEMO') ? api('ocr', { image: r.jpg }) : Promise.resolve({ ok: false });
-      var why = '';
-      ai.then(function (res) {
-        why = !res ? '' : !res.ok ? (res.code === 'NET' ? 'مفيش نت' : 'خطأ من السيرفر: ' + (res.error || '')) : res.noKey ? 'مفتاح Gemini مش مضاف في Apps Script' : res.failed ? 'Gemini رفض الطلب: ' + (res.why || '') : (res.value ? '' : 'Gemini ما قدرش يقرأ الرقم من الصورة');
-        if (res && res.ok && res.value) { r.v.forEach(function (cv) { cv.width = cv.height = 0; }); return res.value; }
-        // مفيش مفتاح ذكاء اصطناعي أو فشل: نرجع للقراءة المحلية
-        return recognize(r.v, r.psm).then(function (val) { return val; }, function () { return ''; });
-      }).then(function (val) {
-        busy(false);
-        S.pv = { value: val, valve: '', captured: true }; render();
-        if (!val) notice('تعذرت قراءة الرقم' + (why ? ' (' + why + ')' : '') + '. أدخل القيمة يدوياً أو صوّر تاني.');
+      var iv = setInterval(function () { if (busyEl) busyEl.textContent = 'جاري قراءة الرقم… ' + Math.round((Date.now() - t0) / 1000) + ' ث'; }, 500);
+      var req = CFG.SCRIPT_URL === 'DEMO' ? Promise.resolve({ ok: true, value: '6.51' })   /* الوضع التجريبي: قيمة وهمية بس للتجربة */ : api('ocr', { image: r.jpg });
+      req.then(function (res) {
+        clearInterval(iv); busy(false);
+        var ms = Date.now() - t0, val = (res && res.ok) ? strictFlow(res.value) : '';
+        try { console.log('ocr', ms + 'ms', 'image ~' + Math.round(r.jpg.length * 0.75 / 1024) + 'KB', val || '(none)'); } catch (e) {}
+        var why = val ? '' : !res ? '' : !res.ok ? (res.code === 'NET' ? 'مفيش اتصال بالإنترنت' : (res.error || 'خطأ من السيرفر')) : res.demo ? 'الوضع التجريبي' : res.noKey ? 'مفتاح Gemini مش مضاف في Apps Script' : res.failed ? 'Gemini رفض الطلب: ' + (res.why || '') : (res.why || 'الصورة مش واضحة بما يكفي');
+        S.pv = { value: val, valve: '', captured: true, ocrMs: val ? ms : 0 }; render();
+        if (!val) notice('تعذرت قراءة الرقم' + (why ? ' (' + h(why) + ')' : '') + '. صوّر تاني والشاشة كلها جوه الإطار من غير انعكاس ضوء، أو اكتب القيمة يدوياً.');
         var f = document.getElementById('f-val'); if (f) f.focus();
       });
     });
@@ -712,11 +641,22 @@ var actions = {
     var dev = p.lastValue && p.lastValue > 0 && Math.abs(n - p.lastValue) / p.lastValue > 0.3;
     ask('تأكيد حفظ قراءة المضخة ' + S.pump + ': <b dir="ltr">' + n.toFixed(2) + ' م³/ث</b>، وفتح المحبس <b dir="ltr">' + vl + '%</b>. بعد الحفظ لا يمكن التعديل.' + (dev ? '<div class="warnline">' + ic('alert', 18) + '<span>القيمة مختلفة كتير عن السابقة، هل أنت متأكد؟</span></div>' : ''), 'نعم، احفظ', 'رجوع').then(function (ok) {
       if (!ok) return;
-      busy(true);
-      api('saveReading', { pump: S.pump, value: n, valve: vl }).then(function (res) {
-        busy(false);
-        if (!res.ok) return notice(h(res.error));
-        S.dash = res; toast('تم الحفظ'); go('pumps');
+      var id = S.pump, key = 'sv' + id;
+      if (lockKeys[key] || isPending(id)) return;     // منع الحفظ المزدوج
+      lockKeys[key] = true; pendingOps++;
+      var prevDash = JSON.parse(JSON.stringify(S.dash)), savedPv = { value: pv.value, valve: pv.valve, captured: true }, pp = S.dash.pumps[id - 1];
+      // نرجع لقايمة المضخات فوراً ونعلّم المضخة "جاري التأكيد"، ولا نعرض "تم الحفظ" إلا بعد تأكيد السيرفر
+      pp.status = 'done'; pp.pending = true; S.dash.done++; go('pumps');
+      api('saveReading', { pump: id, value: n, valve: vl }).then(function (res) {
+        lockKeys[key] = false; pendingOps--;
+        if (!res.ok) {
+          S.dash = prevDash;
+          if (S.view === 'pumps') { S.pump = id; S.pv = savedPv; go('pump'); } else render();
+          notice('لم تُحفظ قراءة مضخة ' + id + ' (' + n.toFixed(2) + ' م³/ث). ' + h(res.error));
+          if (res.code === 'NET') reconcile();
+          return;
+        }
+        S.dash = res; toast('تم الحفظ'); render();
       });
     });
   },
@@ -796,10 +736,17 @@ document.addEventListener('change', function (e) { if (/^e-(date|pump|slot)$/.te
 setInterval(function () {
   if (document.hidden) return;
   if (S.view === 'pending') api('me').then(function (r) { if (r.ok && r.status !== 'pending') { if (r.status === 'approved') toast('تم قبول طلبك'); routeByStatus(r); } });
-  if (S.view === 'pumps') api('dashboard').then(function (r) { if (r.ok && S.view === 'pumps') { S.dash = r; render(); } });
+  if (S.view === 'pumps' && !pendingOps) api('dashboard').then(function (r) { if (r.ok && S.view === 'pumps' && !pendingOps) { S.dash = r; render(); } });
 }, 15000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden && S.view === 'pumps') api('dashboard').then(function (r) { if (r.ok && S.view === 'pumps') { S.dash = r; render(); } }); });
-if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* ignore */ }); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && S.view === 'pumps' && !pendingOps) api('dashboard').then(function (r) { if (r.ok && S.view === 'pumps' && !pendingOps) { S.dash = r; render(); } }); });
+// تسجيل الـ Service Worker + تحديث تلقائي: لو نزلت نسخة جديدة نعمل إعادة تحميل في وقت آمن (مش وسط عملية)
+var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller), swUpdated = false;
+function reloadIfUpdated() { if (swUpdated && !pendingOps && (S.view === 'pumps' || S.view === 'login' || S.view === 'admin')) location.reload(); }
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadController) { swUpdated = true; reloadIfUpdated(); } });
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update(); }).catch(function () { /* ignore */ }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { reloadIfUpdated(); navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {}); } });
+}
 
 go('boot');
 boot();

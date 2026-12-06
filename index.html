@@ -281,7 +281,7 @@ function demo(q) {
   if (a === 'readingGet') return { ok: true, exists: true, found: false };
   if (a === 'editReading') { D.log.unshift({ time: fD(now) + ' ' + fT(now), name: u.name, action: 'تعديل قراءة', details: 'مضخة ' + q.pump + ' ← ' + q.value, reason: q.reason }); dsave(); return { ok: true }; }
   if (a === 'changePassword') return { ok: true };
-  if (a === 'driveLinks' || a === 'monthReport') return { ok: false, error: 'النسخة التجريبية: الدرايف والتقارير بتشتغل في النسخة الحقيقية بس.' };
+  if (a === 'driveLinks' || a === 'monthReport' || a === 'dayReport') return { ok: false, error: 'النسخة التجريبية: الدرايف والتقارير بتشتغل في النسخة الحقيقية بس.' };
   return { ok: true };
 }
 
@@ -440,8 +440,9 @@ function vAdmin() {
   return '<div class="screen">' + '<div class="top ctr"><h1>لوحة المسؤول</h1></div>' + hero + '<div class="grid">' +
     tile('userplus', 'طلبات الانضمام', 'toRequests', S.pendingCount || '') + tile('users', 'المشغلين والمسؤولين', 'toUsers') +
     tile('edit', 'تعديل قراءة', 'toEdit') + tile('hist', 'سجل التعديلات', 'toLog') +
-    tile('folder', 'فتح الدرايف', 'openDrive', '', 'الفولدرات والشيتات') + tile('pdf', 'إنشاء تقرير الشهر', 'makeReport', '', 'PDF') +
-    tile('key', 'تغيير كلمة سر المسؤولين', 'toPw') + tile('gauge', 'شاشة المضخات', 'toPumpsAdmin') +
+    tile('folder', 'فتح الدرايف', 'openDrive', '', 'الفولدرات والشيتات') + tile('pdf', 'إنشاء تقرير الشهر', 'makeReport', '', 'PDF - ورق A4') +
+    tile('pdf', 'تقرير اليوم', 'makeDayReport', '', 'PDF - ورق A4') + tile('key', 'تغيير كلمة سر المسؤولين', 'toPw') +
+    tile('gauge', 'شاشة المضخات', 'toPumpsAdmin', '', '', 'wide') +
     '</div><button class="btn" style="margin-top:16px" data-act="logout">تسجيل خروج</button></div>';
 }
 /* أنيميشن عداد المضخات: يشتغل بعد الرسم، من آخر قيمة اتعرضت للقيمة الحالية */
@@ -783,6 +784,10 @@ var actions = {
     api('changePassword', { oldPassword: o, newPassword: n1, newPassword2: n2 }).then(function (r) { busy(false); if (!r.ok) return setErr(r.error); toast('تم تغيير كلمة السر'); actions.toAdmin(); });
   },
   openDrive: function () { toast('جاري فتح الدرايف…'); api('driveLinks').then(function (r) { if (!r.ok) return notice(h(r.error)); window.open(r.month, '_blank'); }); },
+  makeDayReport: function () {
+    busy(true, 'جاري إنشاء تقرير اليوم… ثواني');
+    api('dayReport', {}).then(function (r) { busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });
+  },
   makeReport: function () {
     busy(true, 'جاري إنشاء التقرير… ممكن ياخد دقيقة');
     api('monthReport', {}).then(function (r) { busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });

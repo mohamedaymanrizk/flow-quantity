@@ -1,7 +1,7 @@
 // الأول الشبكة (عشان التحديثات توصل فوراً)، ولو مفيش نت يفتح من النسخة المخزنة.
 // المسارات هنا مطابقة لشكل المستودع على GitHub (كل الملفات في نفس المستوى، من غير فولدر icons).
-var CACHE = 'fq-shell-v3';
-var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+var CACHE = 'fq-shell-v5';
+var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'logo-192.png', 'logo-512.png', 'logo-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
   // نخزّن كل ملف لوحده: لو ملف واحد ناقص ما يوقفش تثبيت النسخة الجديدة كلها

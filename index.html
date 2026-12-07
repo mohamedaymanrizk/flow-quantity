@@ -8,6 +8,7 @@
 <title>Flow quantity</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <style>
@@ -75,6 +76,8 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .banner{display:flex;gap:10px;align-items:flex-start;padding:14px;border-radius:12px;background:var(--warnbg);color:var(--warn);font-size:14px;margin-top:14px}
 .list .li{display:flex;align-items:center;gap:12px;padding:15px 4px;border-bottom:.5px solid var(--bd);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:right;cursor:pointer}
 .logoimg{display:block;margin:0 auto;height:auto}
+.prog{position:fixed;top:0;left:0;right:0;height:3px;z-index:60;pointer-events:none;background:linear-gradient(90deg,transparent,var(--acc),transparent) no-repeat;background-size:45% 100%;animation:prog 1s linear infinite}
+@keyframes prog{from{background-position:-45% 0}to{background-position:145% 0}}
 @media (prefers-color-scheme:dark){.logoimg{background:#fff;border-radius:16px;padding:8px 12px}}
 .top.ctr{justify-content:center;margin-bottom:10px}.top.ctr h1{flex:none;text-align:center;font-size:21px}
 .hero{background:var(--card);border:.5px solid var(--bd);border-radius:22px;padding:16px 14px 14px;display:flex;flex-direction:column;align-items:center;margin-bottom:14px}
@@ -302,7 +305,15 @@ function routeByStatus(me) {
   if (st === 'reauth') return go('reauth');
   go('login');
 }
+/* مؤشر تحميل رفيع فوق الشاشة (من غير ما نقفل الشاشة) + منع الضغط المكرر */
+function progress(on) {
+  S.fly = !!on;
+  var e = document.getElementById('prog');
+  if (on && !e) { e = document.createElement('div'); e.id = 'prog'; e.className = 'prog'; document.body.appendChild(e); }
+  else if (!on && e) e.remove();
+}
 function enterPumps() {
+  if (S.dash) { go('pumps'); reconcile(); return Promise.resolve(); }
   busy(true);
   return api('dashboard').then(function (res) {
     busy(false);
@@ -669,21 +680,21 @@ var actions = {
     if (!L.email) return setErr('اختر البريد من حساب جوجل أولاً.');
     if (L.name.trim().split(/\s+/).length < 2) return setErr('اكتب الاسم الثنائي.');
     if (L.role === 'admin' && !(pw && pw.value)) return setErr('اكتب كلمة سر المسؤولين.');
-    busy(true);
+    if (S.fly) return; progress(true);
     api('register', { name: L.name, role: L.role, password: pw ? pw.value : '' }).then(function (res) {
-      busy(false);
+      progress(false);
       if (!res.ok) return setErr(res.error);
       routeByStatus(res);
     });
   },
   reRequest: function () {
-    busy(true);
-    api('register', { name: (S.me && S.me.name) || 'مشغل', role: 'operator' }).then(function (res) { busy(false); if (!res.ok) return notice(h(res.error)); routeByStatus(res); });
+    if (S.fly) return; progress(true);
+    api('register', { name: (S.me && S.me.name) || 'مشغل', role: 'operator' }).then(function (res) { progress(false); if (!res.ok) return notice(h(res.error)); routeByStatus(res); });
   },
   reauth: function () {
     var pw = document.getElementById('f-pw'); if (!pw.value) return setErr('اكتب كلمة السر.');
-    busy(true);
-    api('adminReauth', { password: pw.value }).then(function (res) { busy(false); if (!res.ok) return setErr(res.error); routeByStatus(res); });
+    if (S.fly) return; progress(true);
+    api('adminReauth', { password: pw.value }).then(function (res) { progress(false); if (!res.ok) return setErr(res.error); routeByStatus(res); });
   },
   logout: function () { api('logout').then(function () { /* best effort */ }); clearSession(); S.me = null; S.login = { role: 'operator', name: '', email: '' }; go('login'); },
   toPumps: function () { enterPumps(); },
@@ -769,9 +780,9 @@ var actions = {
     if (!m.ok) return setErr(m.bad ? m.html : 'اكتب القيمة الجديدة.');
     if (E.valve && !valveMsg(E.valve).ok) return setErr('نسبة فتح المحبس لازم تكون بين 0 و 100.');
     if (!E.reason.trim()) return setErr('اكتب سبب التعديل.');
-    busy(true);
+    if (S.fly) return; progress(true);
     api('editReading', { date: E.date, pump: E.pump, slot: E.slot, value: parseFloat(normNum(E.value)), valve: E.valve ? parseFloat(normNum(E.valve)) : null, reason: E.reason.trim() }).then(function (r) {
-      busy(false); if (!r.ok) return setErr(r.error);
+      progress(false); if (!r.ok) return setErr(r.error);
       toast('تم حفظ التعديل'); actions.toAdmin();
     });
   },
@@ -780,17 +791,17 @@ var actions = {
     var o = document.getElementById('p-old').value, n1 = document.getElementById('p-new').value, n2 = document.getElementById('p-new2').value;
     if (!o || !n1 || !n2) return setErr('املأ كل الخانات.');
     if (n1 !== n2) return setErr('كلمة السر الجديدة غير متطابقة.');
-    busy(true);
-    api('changePassword', { oldPassword: o, newPassword: n1, newPassword2: n2 }).then(function (r) { busy(false); if (!r.ok) return setErr(r.error); toast('تم تغيير كلمة السر'); actions.toAdmin(); });
+    if (S.fly) return; progress(true);
+    api('changePassword', { oldPassword: o, newPassword: n1, newPassword2: n2 }).then(function (r) { progress(false); if (!r.ok) return setErr(r.error); toast('تم تغيير كلمة السر'); actions.toAdmin(); });
   },
   openDrive: function () { toast('جاري فتح الدرايف…'); api('driveLinks').then(function (r) { if (!r.ok) return notice(h(r.error)); window.open(r.month, '_blank'); }); },
   makeDayReport: function () {
-    busy(true, 'جاري إنشاء تقرير اليوم… ثواني');
-    api('dayReport', {}).then(function (r) { busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });
+    if (S.fly) return; S.fly = true; busy(true, 'جاري إنشاء تقرير اليوم… ثواني');
+    api('dayReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });
   },
   makeReport: function () {
-    busy(true, 'جاري إنشاء التقرير… ممكن ياخد دقيقة');
-    api('monthReport', {}).then(function (r) { busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });
+    if (S.fly) return; S.fly = true; busy(true, 'جاري إنشاء التقرير… ثواني');
+    api('monthReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });
   }
 };
 function syncEdit() {
@@ -842,6 +853,39 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update(); }).catch(function () { /* ignore */ }); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { reloadIfUpdated(); navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {}); } });
 }
+
+/* ---------- زر الرجوع في التليفون ----------
+   كل ضغطة رجوع بترجّعك خطوة جوه التطبيق (أو تقفل النافذة المفتوحة). من الشاشة الرئيسية بيسألك تخرج ولا لأ،
+   ومهما ضغطت رجوع ورا بعض التطبيق مش بيخرج غير لما تأكد "خروج". */
+(function () {
+  var exiting = false, confirmBox = null;
+  function guard() { try { history.pushState({ fq: 'guard' }, ''); } catch (e) { /* ignore */ } }
+  try { history.replaceState({ fq: 'base' }, ''); } catch (e) { /* ignore */ }
+  guard();
+  function askExit() {
+    if (confirmBox) return;
+    var d = modal('<div class="msg">تخرج من التطبيق؟</div><div style="display:flex;gap:10px"><button class="btn" data-m="stay" style="flex:1">البقاء</button><button class="btn primary" data-m="exit" style="flex:1">خروج</button></div>');
+    confirmBox = d;
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-m]'); if (!b) return;
+      d.remove(); confirmBox = null;
+      if (b.dataset.m === 'exit') { exiting = true; try { history.go(-2); } catch (x) { /* ignore */ } try { window.close(); } catch (y) { /* ignore */ } }
+    });
+  }
+  window.addEventListener('popstate', function () {
+    if (exiting) return;
+    guard();                                    // نفضل دايماً فوق نقطة أمان، فالرجوع مش بيطلعنا بالغلط
+    if (confirmBox) return;                     // سؤال الخروج ظاهر: الرجوع ما بيعملش حاجة
+    var cam = document.querySelector('.cam [data-c="x"]'); if (cam) return cam.click();   // الكاميرا مفتوحة: إلغاء
+    var ov = document.querySelector('.ov'); if (ov) return ov.remove();                   // أي رسالة/نافذة: تتقفل
+    if (document.querySelector('.busy')) return;                                           // لسه بنحمّل: استنى
+    var v = S.view, admin = S.me && S.me.role === 'admin';
+    if (v === 'pump') return actions.toPumps();
+    if (v === 'requests' || v === 'users' || v === 'edit' || v === 'pw' || v === 'log') return actions.toAdmin();
+    if (v === 'pumps' && admin) return actions.toAdmin();
+    askExit();
+  });
+})();
 
 go('boot');
 boot();

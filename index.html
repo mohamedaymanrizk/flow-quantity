@@ -371,9 +371,9 @@ function vLogin() {
     '<div class="err" id="err"></div><div class="sp"></div>' +
     '<button class="btn primary" data-act="submitReg" style="margin-top:20px">تقديم الطلب</button></div></div>';
 }
-function vPending() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--warn)">' + ic('hour', 40) + '</div><h2>طلبك قيد المراجعة</h2><p>هتظهر النتيجة هنا أول ما المسؤول يرد.</p></div></div>'; }
-function vRejected() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--bad)">' + ic('useroff', 40) + '</div><h2>تم رفض طلبك</h2><p>تواصل مع المسؤول أو قدّم طلب جديد.</p><button class="btn primary" data-act="reRequest">تقديم طلب جديد</button></div></div>'; }
-function vDeleted() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--bad)">' + ic('useroff', 40) + '</div><h2>تم إلغاء صلاحية التسجيل</h2><p>لازم تقدّم طلب جديد وتستنى موافقة المسؤول.</p><button class="btn primary" data-act="reRequest">تقديم طلب جديد</button></div></div>'; }
+function vPending() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--warn)">' + ic('hour', 40) + '</div><h2>طلبك قيد المراجعة</h2><p>هتظهر النتيجة هنا أول ما المسؤول يرد.</p><button class="btn sm" style="margin-top:22px" data-act="logout">تسجيل خروج / تبديل الحساب</button></div></div>'; }
+function vRejected() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--bad)">' + ic('useroff', 40) + '</div><h2>تم رفض طلبك</h2><p>تواصل مع المسؤول أو قدّم طلب جديد.</p><button class="btn primary" data-act="reRequest">تقديم طلب جديد</button><button class="btn sm" style="margin-top:22px" data-act="logout">تسجيل خروج / تبديل الحساب</button></div></div>'; }
+function vDeleted() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--bad)">' + ic('useroff', 40) + '</div><h2>تم إلغاء صلاحية التسجيل</h2><p>لازم تقدّم طلب جديد وتستنى موافقة المسؤول.</p><button class="btn primary" data-act="reRequest">تقديم طلب جديد</button><button class="btn sm" style="margin-top:22px" data-act="logout">تسجيل خروج / تبديل الحساب</button></div></div>'; }
 function vReauth() {
   return '<div class="screen"><div class="card" style="flex:1;display:flex;flex-direction:column">' + brand() +
     '<h2 style="font-size:17px;margin:0 0 4px">تم تغيير كلمة السر</h2><p style="color:var(--tx2);font-size:14px;margin:0">أدخل كلمة سر المسؤولين الجديدة للمتابعة.</p>' +

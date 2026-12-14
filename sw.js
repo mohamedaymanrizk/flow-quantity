@@ -1,6 +1,6 @@
 // الأول الشبكة (عشان التحديثات توصل فوراً)، ولو مفيش نت يفتح من النسخة المخزنة.
 // المسارات هنا مطابقة لشكل المستودع على GitHub (كل الملفات في نفس المستوى، من غير فولدر icons).
-var CACHE = 'fq-shell-v5';
+var CACHE = 'fq-shell-v7';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'logo-192.png', 'logo-512.png', 'logo-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -24,4 +24,12 @@ self.addEventListener('fetch', function (e) {
       return res;
     }).catch(function () { return caches.match(req).then(function (r) { return r || caches.match('index.html'); }); })
   );
+});
+// الضغط على إشعار المواعيد يفتح التطبيق
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (l) {
+    for (var i = 0; i < l.length; i++) if ('focus' in l[i]) return l[i].focus();
+    return self.clients.openWindow('./');
+  }));
 });

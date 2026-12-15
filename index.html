@@ -842,7 +842,8 @@ var actions = {
   notifToggle: function () {
     var n = notifState();
     if (n.on) { LS.set('fq-notif', '0'); return render(); }
-    Notification.requestPermission().then(function (p) { if (p === 'granted') { LS.set('fq-notif', '1'); toast('تم تفعيل التنبيهات'); notifTick(); } else notice('لم يتم السماح بالإشعارات. التطبيق يشتغل عادي من غيرها.'); render(); });
+    if (Notification.permission === 'denied') { notice('الإشعارات متقفولة للتطبيق في إعدادات الموبايل. افتح إعدادات Chrome ثم إعدادات الموقع ثم الإشعارات واسمح لهذا الموقع، وبعدها اضغط تفعيل تاني.'); return; }
+    Notification.requestPermission().then(function (p) { if (p === 'granted') { LS.set('fq-notif', '1'); toast('تم تفعيل التنبيهات'); notify('test|' + Date.now(), 'محطة 5', 'التنبيهات شغالة. ده إشعار تجريبي.'); notifTick(); } else notice('لم يتم السماح بالإشعارات. التطبيق يشتغل عادي من غيرها.'); render(); });
   },
   amAdd: function () { var e = (document.getElementById('am-email').value || '').trim(); if (!e) return; api('adminMails', { op: 'add', email: e }).then(function (r) { if (!r.ok) return notice(h(r.error)); S.adminMails = r.emails; render(); }); },
   amDel: function (t) { api('adminMails', { op: 'remove', email: t.dataset.e }).then(function (r) { if (!r.ok) return notice(h(r.error)); S.adminMails = r.emails; render(); }); },
@@ -1155,10 +1156,26 @@ function lvImage(rec, photo) {
   });
 }
 /* كاميرا خلفية لصورة المسطرة (منفصلة تمامًا عن كاميرا قراءة العداد). الرفض = مفيش إكمال */
+function rulerFile(maxW) {
+  return new Promise(function (resolve) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return resolve(null);
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var k = Math.min(1, maxW / img.width), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); var j = cv.toDataURL('image/jpeg', 0.8); URL.revokeObjectURL(url); img.src = ''; resolve({ jpg: j });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    };
+    inp.click();
+  });
+}
 function rulerShot(tip, maxW) {
   tip = tip || 'وجّه الكاميرا للمسطرة وصوّرها'; maxW = maxW || 1280;
   return new Promise(function (resolve) {
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return resolve({ denied: true });
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return resolve(rulerFile(maxW));
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: maxW } }, audio: false }).then(function (stream) {
       var d = document.createElement('div'); d.className = 'cam';
       d.innerHTML = '<video playsinline muted autoplay></video><div class="tip">' + h(tip) + '</div><div class="ctl"><button class="cb" data-c="x">إلغاء</button><button class="shot" data-c="s" aria-label="التقاط"></button><span style="width:60px"></span></div>';
@@ -1172,7 +1189,7 @@ function rulerShot(tip, maxW) {
         var k = Math.min(1, maxW / v.videoWidth), cv = document.createElement('canvas'); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
         cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height); end({ jpg: cv.toDataURL('image/jpeg', 0.8) });
       });
-    }).catch(function () { resolve({ denied: true }); });
+    }).catch(function () { resolve(rulerFile(maxW)); });
   });
 }
 function countdown7() {
@@ -1192,7 +1209,7 @@ function notify(tag, title, body) {
   navigator.serviceWorker.ready.then(function (r) { r.showNotification(title, opt); }).catch(function () { try { new Notification(title, opt); } catch (e) { /* ignore */ } });
 }
 function notifTick() {
-  if (!notifState().on || !S.me || S.me.role === 'admin' || !crewOk()) return;
+  if (!notifState().on || !S.me || (S.me.role !== 'admin' && !crewOk())) return;
   var p = cairoParts(Date.now()), day = p.y + '-' + p.m + '-' + p.d, sh = shiftNowInfo().id;
   if (p.M < 10) notify('lv|' + sh + '|' + day + '|' + p.H, 'المناسيب والجهود', 'بدأت فترة تسجيل المناسيب والجهود (لحد ' + pad(p.H) + ':30).');
   if (p.H % 4 === 0 && p.M < 10) notify('sl|' + sh + '|' + day + '|' + p.H, 'قراءات المضخات', 'بدأت فترة تسجيل التصرف. سجّل قراءة كل مضخة شغالة (لحد ' + pad(p.H + 3) + ':30).');

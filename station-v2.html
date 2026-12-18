@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<title>محطة الرفع</title>
+<style>
+:root{--bg:#0f1720;--card:#18232f;--card2:#213140;--tx:#e8eef4;--mut:#9fb0c0;--ok:#35c27a;--warn:#f5a524;--bad:#ff6b6b;--ac:#3b9cff;--line:#5b6b7a40}
+@media (prefers-color-scheme: light){:root{--bg:#f2f5f8;--card:#fff;--card2:#eaf0f5;--tx:#14202b;--mut:#5b6b7a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 system-ui,Tahoma,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{max-width:560px;margin:0 auto;padding:14px 16px 40px}
+h1{font-size:21px;margin:0}h2{font-size:18px;margin:18px 0 8px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}.top h1{flex:1}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+button,input,select{font:inherit;color:inherit}
+.btn{display:block;width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:700;cursor:pointer;margin:8px 0}
+.btn.primary{background:var(--ac);border-color:var(--ac);color:#fff}.btn.ok{background:var(--ok);border-color:var(--ok);color:#06210f}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#2a0606}.btn.sm{min-height:38px;width:auto;display:inline-block;padding:6px 12px;margin:4px 0}
+.btn[disabled]{opacity:.5}.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:20px;cursor:pointer}
+input{width:100%;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;margin:6px 0}
+label{display:block;color:var(--mut);font-size:14px;margin-top:8px}
+.mut{color:var(--mut);font-size:14px}.err{color:var(--bad);min-height:22px;font-size:15px}.okc{color:var(--ok)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:right;cursor:pointer;min-height:92px;font-weight:700}
+.tile small{display:block;color:var(--mut);font-weight:400}
+.pc{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0;cursor:pointer;text-align:right}
+.chip{padding:3px 12px;border-radius:99px;font-size:14px;font-weight:700}
+.chip.run{background:#35c27a33;color:var(--ok)}.chip.stop{background:#9fb0c033;color:var(--mut)}.chip.mnt{background:#f5a52433;color:var(--warn)}
+.big{font-size:34px;font-weight:800;direction:ltr;text-align:center}
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.cnt div{background:var(--card2);border-radius:12px;padding:12px 4px}
+.cnt b{display:block;font-size:30px}.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.bar{background:var(--card2);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:15px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:99px;z-index:9;max-width:90%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><div id="app"><p class="mut" style="text-align:center;margin-top:30vh">جاري التحميل…</p></div>
+<script type="module">
+// public/v2/app.js
+import { firebaseConfig, STATION_ID } from "./firebase-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// public/v2/lib/config.js
+var TZ = "Africa/Cairo";
+var MAX_READING_AGE_MS = 8 * 36e5;
+
+// public/v2/lib/tz.js
+var pf = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+var pad = (n) => (n < 10 ? "0" : "") + n;
+function parts(ms) {
+  const o = {};
+  for (const p of pf.formatToParts(new Date(ms))) o[p.type] = Number(p.value);
+  return { y: o.year, m: o.month, d: o.day, H: o.hour, M: o.minute, S: o.second };
+}
+var dayKey = (ms) => {
+  const p = parts(ms);
+  return `${p.y}-${pad(p.m)}-${pad(p.d)}`;
+};
+var hhmm = (ms) => {
+  const p = parts(ms);
+  return `${pad(p.H)}:${pad(p.M)}`;
+};
+
+// public/v2/lib/summary.js
+function buildSummary(pumps, lastLevels, nowMs) {
+  const c = { running: 0, stopped: 0, maintenance: 0 };
+  for (const p of pumps) {
+    if (p.status === "running") c.running++;
+    else if (p.status === "maintenance") c.maintenance++;
+    else c.stopped++;
+  }
+  return {
+    suction: lastLevels?.suction ?? null,
+    discharge: lastLevels?.discharge ?? null,
+    levelsAt: lastLevels?.measuredAt ?? null,
+    ...c,
+    updatedAt: nowMs
+  };
+}
+
+// public/v2/app.js
+var app = initializeApp(firebaseConfig);
+var auth = getAuth(app);
+var db = getFirestore(app);
+var SID = STATION_ID;
+var NPUMPS = 11;
+var $app = document.getElementById("app");
+var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var ROLE = { admin: "\u0645\u0633\u0624\u0648\u0644", operator: "\u0645\u0634\u063A\u0644", viewer: "\u0625\u062F\u0627\u0631\u064A" };
+var ST = { running: ["\u0634\u063A\u0627\u0644\u0629", "run"], stopped: ["\u0645\u062A\u0648\u0642\u0641\u0629", "stop"], maintenance: ["\u062A\u062D\u062A \u0627\u0644\u0635\u064A\u0627\u0646\u0629", "mnt"] };
+var S = { user: null, me: null, pumps: {}, summary: null, shift: null, view: "hub", pump: null, users: [], err: "", busy: false };
+var unsubs = [];
+var ERR = { "permission-denied": "\u0627\u0644\u0639\u0645\u0644\u064A\u0629 \u0645\u0631\u0641\u0648\u0636\u0629 \u0645\u0646 \u0642\u0648\u0627\u0639\u062F \u0627\u0644\u0623\u0645\u0627\u0646.", unavailable: "\u0645\u0641\u064A\u0634 \u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0625\u0646\u062A\u0631\u0646\u062A.", "auth/popup-closed-by-user": "\u0642\u0641\u0644\u062A \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u062F\u062E\u0648\u0644.", "auth/popup-blocked": "\u0627\u0644\u0645\u062A\u0635\u0641\u062D \u0645\u0646\u0639 \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u062F\u062E\u0648\u0644.", "auth/unauthorized-domain": "\u0627\u0644\u062F\u0648\u0645\u064A\u0646 \u0645\u0634 \u0645\u0636\u0627\u0641 \u0641\u064A Firebase." };
+var why = (e) => ERR[e.code] || ERR[(e.code || "").replace("firestore/", "")] || e.message || String(e);
+function toast(t) {
+  const d = document.createElement("div");
+  d.className = "toast";
+  d.textContent = t;
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 2600);
+}
+function shiftNow(ms = Date.now()) {
+  const p = parts(ms);
+  let key = dayKey(ms), type = "morning";
+  if (p.H >= 20) type = "evening";
+  else if (p.H < 8) {
+    type = "evening";
+    key = dayKey(ms - 24 * 36e5);
+  }
+  return { id: `${SID}_${key}_${type === "morning" ? "M" : "E"}`, date: key, type, label: type === "morning" ? "\u0646\u0647\u0627\u0631\u064A\u0629" : "\u0645\u0633\u0627\u0626\u064A\u0629" };
+}
+var isAdmin = () => S.me && S.me.role === "admin" && S.me.status === "approved";
+var isStaff = () => S.me && S.me.status === "approved" && (S.me.role === "admin" || S.me.role === "operator");
+var isViewer = () => S.me && S.me.status === "approved" && S.me.role === "viewer";
+var stationRef = (...p) => doc(db, "stations", SID, ...p);
+function stopListeners() {
+  unsubs.forEach((u) => u());
+  unsubs = [];
+}
+function attach() {
+  unsubs.slice(1).forEach((u) => u());
+  unsubs = unsubs.slice(0, 1);
+  if (isStaff()) {
+    unsubs.push(onSnapshot(collection(db, "stations", SID, "pumps"), (qs) => {
+      S.pumps = {};
+      qs.forEach((d) => {
+        S.pumps[d.id] = d.data();
+      });
+      render();
+    }, (e) => {
+      S.err = why(e);
+      render();
+    }));
+    unsubs.push(onSnapshot(stationRef("summary", "live"), (s) => {
+      S.summary = s.exists() ? s.data() : null;
+      render();
+    }, () => {
+    }));
+    loadShift();
+  } else if (isViewer()) {
+    unsubs.push(onSnapshot(stationRef("summary", "live"), (s) => {
+      S.summary = s.exists() ? s.data() : null;
+      render();
+    }, (e) => {
+      S.err = why(e);
+      render();
+    }));
+  }
+}
+async function loadShift() {
+  try {
+    const s = await getDoc(stationRef("shifts", shiftNow().id));
+    S.shift = s.exists() ? s.data() : null;
+  } catch {
+    S.shift = null;
+  }
+  render();
+}
+function render() {
+  let h;
+  if (!S.user) h = vLogin();
+  else if (!S.me) h = `<div class="card"><p class="mut">\u062C\u0627\u0631\u064A \u0627\u0644\u062A\u062D\u0645\u064A\u0644\u2026</p><div class="err">${esc(S.err)}</div></div>`;
+  else if (S.me.status !== "approved") h = vWaiting();
+  else if (isViewer()) h = vViewer();
+  else if (S.view === "pump") h = vPump();
+  else if (S.view === "pumps") h = vPumps();
+  else if (S.view === "shift") h = vShift();
+  else if (S.view === "users") h = vUsers();
+  else h = vHub();
+  $app.innerHTML = h;
+}
+var top = (title, back) => `<div class="top">${back ? `<button class="iconbtn" data-act="go" data-v="${back}" aria-label="\u0631\u062C\u0648\u0639">\u203A</button>` : ""}<h1>${esc(title)}</h1></div>`;
+var out = `<button class="btn" data-act="logout">\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C</button>`;
+function vLogin() {
+  return `${top("\u0645\u062D\u0637\u0629 \u0627\u0644\u0631\u0641\u0639")}<div class="card"><p>\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u062D\u0633\u0627\u0628 \u062C\u0648\u062C\u0644.</p><button class="btn primary" data-act="login">\u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u062C\u0648\u062C\u0644</button><div class="err">${esc(S.err)}</div></div>`;
+}
+function vWaiting() {
+  const m = { pending: "\u0637\u0644\u0628\u0643 \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0645\u0648\u0627\u0641\u0642\u0629 \u0627\u0644\u0645\u0633\u0624\u0648\u0644.", rejected: "\u062A\u0645 \u0631\u0641\u0636 \u0637\u0644\u0628\u0643. \u0643\u0644\u0651\u0645 \u0627\u0644\u0645\u0633\u0624\u0648\u0644.", deleted: "\u0627\u0644\u062D\u0633\u0627\u0628 \u062F\u0647 \u0627\u062A\u062D\u0630\u0641." }[S.me.status] || "\u0627\u0644\u062D\u0633\u0627\u0628 \u063A\u064A\u0631 \u0646\u0634\u0637.";
+  return `${top("\u0645\u062D\u0637\u0629 \u0627\u0644\u0631\u0641\u0639")}<div class="card"><b>${esc(S.me.name)}</b><div class="mut">${esc(S.me.email)}</div><p>${m}</p></div>${out}`;
+}
+function counts() {
+  const c = { running: 0, stopped: 0, maintenance: 0 };
+  Object.values(S.pumps).forEach((p) => {
+    c[p.status] = (c[p.status] || 0) + 1;
+  });
+  return c;
+}
+function vViewer() {
+  const s = S.summary;
+  if (!s) return `${top("\u0645\u0644\u062E\u0635 \u0627\u0644\u0645\u062D\u0637\u0629")}<div class="card mut">\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u0628\u064A\u0627\u0646\u0627\u062A.</div><div class="err">${esc(S.err)}</div>${out}`;
+  const t = s.updatedAt ? `${dayKey(s.updatedAt)} ${hhmm(s.updatedAt)}` : "\u2014";
+  const lv = (v) => v == null ? "\u2014" : Number(v).toFixed(2);
+  return `${top("\u0645\u0644\u062E\u0635 \u0627\u0644\u0645\u062D\u0637\u0629")}
+  <div class="grid"><div class="card"><div class="mut">\u0645\u0646\u0633\u0648\u0628 \u0627\u0644\u0633\u062D\u0628</div><div class="big">${lv(s.suction)}</div></div><div class="card"><div class="mut">\u0645\u0646\u0633\u0648\u0628 \u0627\u0644\u0637\u0631\u062F</div><div class="big">${lv(s.discharge)}</div></div></div>
+  <div class="card"><div class="cnt"><div><b class="okc">${s.running}</b>\u0634\u063A\u0627\u0644\u0629</div><div><b>${s.stopped}</b>\u0648\u0627\u0642\u0641\u0629</div><div><b style="color:var(--warn)">${s.maintenance}</b>\u062A\u062D\u062A \u0627\u0644\u0635\u064A\u0627\u0646\u0629</div></div></div>
+  <p class="mut">\u0622\u062E\u0631 \u062A\u062D\u062F\u064A\u062B: ${t}</p>${out}`;
+}
+function vHub() {
+  const sh = shiftNow(), c = counts(), n = Object.keys(S.pumps).length;
+  const bar = S.shift ? `<div class="bar"><span>\u0648\u0631\u062F\u064A\u0629 <b>${sh.label}</b> \xB7 \u0627\u0644\u0645\u0647\u0646\u062F\u0633: ${esc(S.shift.engineer)}</span><button class="btn sm" data-act="go" data-v="shift">\u062A\u0639\u062F\u064A\u0644</button></div>` : `<div class="bar" style="border:1px solid var(--warn)"><span>\u0633\u062C\u0651\u0644 \u0637\u0627\u0642\u0645 \u0648\u0631\u062F\u064A\u0629 ${sh.label}</span><button class="btn sm primary" data-act="go" data-v="shift">\u062A\u0633\u062C\u064A\u0644</button></div>`;
+  return `${top("\u0645\u062D\u0637\u0629 \u0627\u0644\u0631\u0641\u0639")}<div class="mut" style="margin-top:-8px;margin-bottom:8px">${esc(S.me.name)} \xB7 ${ROLE[S.me.role]}</div>${bar}
+  <div class="grid"><button class="tile" data-act="go" data-v="pumps">\u0627\u0644\u0637\u0644\u0645\u0628\u0627\u062A<small>${n ? `${c.running} \u0634\u063A\u0627\u0644\u0629 \xB7 ${c.stopped} \u0648\u0627\u0642\u0641\u0629 \xB7 ${c.maintenance} \u0635\u064A\u0627\u0646\u0629` : "\u0644\u0633\u0647 \u0645\u0627 \u0627\u062A\u062C\u0647\u0632\u062A\u0634"}</small></button>
+  ${isAdmin() ? `<button class="tile" data-act="go" data-v="users">\u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645\u0648\u0646<small>\u0642\u0628\u0648\u0644 \u0648\u0623\u062F\u0648\u0627\u0631</small></button>` : ""}</div>
+  <div class="err">${esc(S.err)}</div>${out}`;
+}
+function vShift() {
+  const sh = shiftNow(), o = S.shift && S.shift.operators || [];
+  return `${top("\u0637\u0627\u0642\u0645 \u0627\u0644\u0648\u0631\u062F\u064A\u0629", "hub")}<div class="card"><div class="mut">\u0648\u0631\u062F\u064A\u0629 ${sh.label} \xB7 ${sh.date}</div>
+  <label>\u0627\u0644\u0645\u0634\u063A\u0644 1</label><input id="op0" value="${esc(o[0] || "")}" maxlength="40"><label>\u0627\u0644\u0645\u0634\u063A\u0644 2</label><input id="op1" value="${esc(o[1] || "")}" maxlength="40">
+  <label>\u0627\u0644\u0645\u0634\u063A\u0644 3 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)</label><input id="op2" value="${esc(o[2] || "")}" maxlength="40"><label>\u0627\u0644\u0645\u0647\u0646\u062F\u0633</label><input id="eng" value="${esc(S.shift && S.shift.engineer || "")}" maxlength="40">
+  <div class="err" id="err">${esc(S.err)}</div><button class="btn primary" data-act="saveShift">\u062D\u0641\u0638</button></div>`;
+}
+function vPumps() {
+  const ids = Object.keys(S.pumps).map(Number).sort((a, b) => a - b);
+  if (!ids.length) return `${top("\u0627\u0644\u0637\u0644\u0645\u0628\u0627\u062A", "hub")}<div class="card"><p>\u0627\u0644\u0637\u0644\u0645\u0628\u0627\u062A \u0644\u0633\u0647 \u0645\u0627 \u0627\u062A\u062C\u0647\u0632\u062A\u0634.</p>${isAdmin() ? `<button class="btn primary" data-act="initPumps">\u062A\u062C\u0647\u064A\u0632 \u0627\u0644\u0637\u0644\u0645\u0628\u0627\u062A (11)</button>` : '<p class="mut">\u0627\u0644\u0645\u0633\u0624\u0648\u0644 \u0644\u0627\u0632\u0645 \u064A\u062C\u0647\u0651\u0632\u0647\u0627.</p>'}<div class="err">${esc(S.err)}</div></div>`;
+  return `${top("\u0627\u0644\u0637\u0644\u0645\u0628\u0627\u062A", "hub")}${ids.map((n) => {
+    const p = S.pumps[n], [l, c] = ST[p.status] || ST.stopped;
+    const sub = p.status === "running" && p.startAt ? `\u0645\u0646 ${hhmm(p.startAt)}` : p.stopAt ? `\u0641\u0635\u0644\u062A ${hhmm(p.stopAt)}` : "";
+    return `<button class="pc" data-act="openPump" data-n="${n}"><b>\u0637\u0644\u0645\u0628\u0629 ${n}</b><span class="mut">${sub}</span><span class="chip ${c}">${l}</span></button>`;
+  }).join("")}<div class="err">${esc(S.err)}</div>`;
+}
+function vPump() {
+  const n = S.pump, p = S.pumps[n];
+  if (!p) return vPumps();
+  const [l, c] = ST[p.status] || ST.stopped, needShift = !isAdmin() && !S.shift;
+  let btns = "";
+  if (p.status === "stopped") btns = `<button class="btn ok" data-act="startPump" ${needShift ? "disabled" : ""}>\u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0637\u0644\u0645\u0628\u0629</button>`;
+  if (p.status === "running") btns = `<button class="btn bad" data-act="stopPump" ${needShift ? "disabled" : ""}>\u0641\u0635\u0644 \u0627\u0644\u0637\u0644\u0645\u0628\u0629</button>`;
+  if (needShift) btns += `<p class="mut">\u0633\u062C\u0651\u0644 \u0637\u0627\u0642\u0645 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0627\u0644\u0623\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u0642\u062F\u0631 \u062A\u0634\u063A\u0651\u0644 \u0623\u0648 \u062A\u0641\u0635\u0644.</p>`;
+  if (isAdmin()) btns += p.status === "maintenance" ? `<button class="btn" data-act="endMaint">\u0625\u0646\u0647\u0627\u0621 \u0627\u0644\u0635\u064A\u0627\u0646\u0629</button>` : p.status === "stopped" ? `<button class="btn" data-act="startMaint">\u062A\u062D\u0648\u064A\u0644 \u0644\u062A\u062D\u062A \u0627\u0644\u0635\u064A\u0627\u0646\u0629</button>` : '<p class="mut">\u0627\u0641\u0635\u0644 \u0627\u0644\u0637\u0644\u0645\u0628\u0629 \u0627\u0644\u0623\u0648\u0644 \u0644\u0648 \u0639\u0627\u064A\u0632 \u062A\u062D\u0648\u0651\u0644\u0647\u0627 \u0644\u0644\u0635\u064A\u0627\u0646\u0629.</p>';
+  return `${top("\u0637\u0644\u0645\u0628\u0629 " + n, "pumps")}<div class="card"><div class="row"><span>\u0627\u0644\u062D\u0627\u0644\u0629</span><span class="chip ${c}">${l}</span></div>
+  ${p.startAt ? `<div class="row"><span>\u0622\u062E\u0631 \u062A\u0634\u063A\u064A\u0644</span><b>${dayKey(p.startAt)} ${hhmm(p.startAt)}</b></div>` : ""}${p.stopAt ? `<div class="row"><span>\u0622\u062E\u0631 \u0641\u0635\u0644</span><b>${dayKey(p.stopAt)} ${hhmm(p.stopAt)}</b></div>` : ""}</div>${btns}<div class="err">${esc(S.err)}</div>`;
+}
+function vUsers() {
+  const row = (u) => `<div class="card"><b>${esc(u.name)}</b> <span class="mut">${esc(u.email)}</span><div class="mut">${ROLE[u.role] || u.role} \xB7 ${{ approved: "\u0645\u0642\u0628\u0648\u0644", pending: "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629", rejected: "\u0645\u0631\u0641\u0648\u0636", deleted: "\u0645\u062D\u0630\u0648\u0641" }[u.status] || u.status}</div>
+    <div>${u.status !== "approved" ? `<button class="btn sm primary" data-act="setUser" data-id="${u.id}" data-role="operator" data-status="approved">\u0642\u0628\u0648\u0644 \u0643\u0645\u0634\u063A\u0644</button> <button class="btn sm" data-act="setUser" data-id="${u.id}" data-role="viewer" data-status="approved">\u0642\u0628\u0648\u0644 \u0643\u0625\u062F\u0627\u0631\u064A</button> ` : `<button class="btn sm" data-act="setUser" data-id="${u.id}" data-role="${u.role === "operator" ? "viewer" : "operator"}" data-status="approved">\u062A\u062D\u0648\u064A\u0644 \u0644\u0640${u.role === "operator" ? "\u0625\u062F\u0627\u0631\u064A" : "\u0645\u0634\u063A\u0644"}</button> `}
+    ${u.status !== "rejected" && u.status !== "deleted" ? `<button class="btn sm" style="color:var(--bad)" data-act="setUser" data-id="${u.id}" data-role="${u.role}" data-status="${u.status === "approved" ? "deleted" : "rejected"}">${u.status === "approved" ? "\u0625\u064A\u0642\u0627\u0641" : "\u0631\u0641\u0636"}</button>` : ""}</div></div>`;
+  const list = S.users.filter((u) => u.role !== "admin");
+  return `${top("\u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645\u0648\u0646", "hub")}${list.length ? list.map(row).join("") : '<div class="card mut">\u0645\u0641\u064A\u0634 \u0645\u0633\u062A\u062E\u062F\u0645\u064A\u0646 \u0644\u0633\u0647. \u0627\u0637\u0644\u0628 \u0645\u0646\u0647\u0645 \u064A\u0641\u062A\u062D\u0648\u0627 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0648\u064A\u062F\u062E\u0644\u0648\u0627 \u0628\u062C\u0648\u062C\u0644.</div>'}<div class="err">${esc(S.err)}</div>`;
+}
+async function loadUsers() {
+  try {
+    const qs = await getDocs(collection(db, "users"));
+    S.users = [];
+    qs.forEach((d) => S.users.push({ id: d.id, ...d.data() }));
+    S.users.sort((a, b) => (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || (b.createdAt || 0) - (a.createdAt || 0));
+    S.err = "";
+  } catch (e) {
+    S.err = why(e);
+  }
+  render();
+}
+function summaryDoc(pumps) {
+  const lv = S.summary || {};
+  return buildSummary(Object.values(pumps), { suction: lv.suction ?? null, discharge: lv.discharge ?? null, measuredAt: lv.levelsAt ?? null }, Date.now());
+}
+async function pumpChange(n, patch, event) {
+  if (S.busy) return;
+  S.busy = true;
+  S.err = "";
+  render();
+  try {
+    const next = { ...S.pumps, [n]: { ...S.pumps[n], ...patch } };
+    const b = writeBatch(db);
+    if (event) b.set(stationRef("events", `${n}_${event.at}`), event);
+    b.update(stationRef("pumps", String(n)), patch);
+    b.set(stationRef("summary", "live"), summaryDoc(next));
+    await b.commit();
+    toast("\u062A\u0645 \u0627\u0644\u062D\u0641\u0638");
+  } catch (e) {
+    S.err = why(e);
+  }
+  S.busy = false;
+  render();
+}
+var evt = (n, type, at) => ({ pump: n, type, at, manual: false, by: S.user.uid, opId: `${S.user.uid}_${n}_${at}`, createdAt: Date.now() });
+var nextAt = (p) => Math.max(Date.now(), (p.lastEventAt || 0) + 1e3);
+document.addEventListener("click", async (ev) => {
+  const el = ev.target.closest("[data-act]");
+  if (!el) return;
+  const a = el.dataset.act, n = S.pump;
+  if (a === "login") {
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } catch (e) {
+      S.err = why(e);
+      render();
+    }
+  } else if (a === "logout") {
+    S.view = "hub";
+    signOut(auth);
+  } else if (a === "go") {
+    S.view = el.dataset.v;
+    S.err = "";
+    if (S.view === "users") loadUsers();
+    if (S.view === "shift") loadShift();
+    render();
+  } else if (a === "openPump") {
+    S.pump = Number(el.dataset.n);
+    S.view = "pump";
+    S.err = "";
+    render();
+  } else if (a === "startPump") {
+    const at = nextAt(S.pumps[n]);
+    pumpChange(n, { status: "running", startAt: at, lastEventAt: at }, evt(n, "start", at));
+  } else if (a === "stopPump") {
+    if (!confirm(`\u0641\u0635\u0644 \u0627\u0644\u0637\u0644\u0645\u0628\u0629 ${n}\u061F`)) return;
+    const at = nextAt(S.pumps[n]);
+    pumpChange(n, { status: "stopped", stopAt: at, lastEventAt: at }, evt(n, "stop", at));
+  } else if (a === "startMaint") {
+    if (confirm(`\u062A\u062D\u0648\u064A\u0644 \u0627\u0644\u0637\u0644\u0645\u0628\u0629 ${n} \u0644\u062A\u062D\u062A \u0627\u0644\u0635\u064A\u0627\u0646\u0629\u061F \u0645\u0645\u0643\u0646 \u062A\u062A\u062D\u0648\u0644 \u062A\u0627\u0646\u064A \u0644\u0645\u0627 \u062A\u062E\u0644\u0635.`)) pumpChange(n, { status: "maintenance", maintSince: Date.now() });
+  } else if (a === "endMaint") {
+    pumpChange(n, { status: "stopped", maintSince: 0 });
+  } else if (a === "initPumps") {
+    try {
+      const b = writeBatch(db), pm = {};
+      for (let i = 1; i <= NPUMPS; i++) {
+        pm[i] = { status: "stopped", startAt: 0, stopAt: 0, lastEventAt: 0, lastFlow: 0, hoursBaseMs: 0 };
+        b.set(stationRef("pumps", String(i)), pm[i]);
+      }
+      b.set(stationRef("summary", "live"), buildSummary(Object.values(pm), null, Date.now()));
+      await b.commit();
+      toast("\u0627\u062A\u062C\u0647\u0632\u062A 11 \u0637\u0644\u0645\u0628\u0629");
+    } catch (e) {
+      S.err = why(e);
+      render();
+    }
+  } else if (a === "saveShift") {
+    const v = (i) => document.getElementById(i).value.trim(), ops = [v("op0"), v("op1"), v("op2")].filter(Boolean), eng = v("eng"), sh = shiftNow();
+    if (ops.length < 2 || !eng) {
+      document.getElementById("err").textContent = "\u0644\u0627\u0632\u0645 \u0645\u0634\u063A\u0644\u064A\u0646 \u0627\u062A\u0646\u064A\u0646 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0648\u0627\u0644\u0645\u0647\u0646\u062F\u0633.";
+      return;
+    }
+    try {
+      await setDoc(stationRef("shifts", sh.id), { date: sh.date, type: sh.type, operators: ops, engineer: eng, by: S.user.uid, at: Date.now() });
+      S.view = "hub";
+      await loadShift();
+      toast("\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u0648\u0631\u062F\u064A\u0629");
+    } catch (e) {
+      S.err = why(e);
+      render();
+    }
+  } else if (a === "setUser") {
+    const { id, role, status } = el.dataset;
+    try {
+      await updateDoc(doc(db, "users", id), { role, status, stations: status === "approved" ? [SID] : [] });
+      await loadUsers();
+      toast("\u062A\u0645");
+    } catch (e) {
+      S.err = why(e);
+      render();
+    }
+  }
+});
+render();
+onAuthStateChanged(auth, async (user) => {
+  stopListeners();
+  S.user = user;
+  S.me = null;
+  S.err = "";
+  if (!user) return render();
+  if (!user.emailVerified) {
+    S.err = "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0648\u062B\u0642.";
+    return render();
+  }
+  try {
+    const ref = doc(db, "users", user.uid);
+    let snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, { email: user.email.toLowerCase(), name: (user.displayName || user.email).slice(0, 40), role: "operator", status: "pending", stations: [], createdAt: Date.now() });
+      snap = await getDoc(ref);
+    }
+    S.me = snap.data();
+    unsubs.push(onSnapshot(ref, (s) => {
+      const was = S.me && S.me.status + S.me.role;
+      S.me = s.data();
+      if (was !== S.me.status + S.me.role) attach();
+      render();
+    }));
+    attach();
+  } catch (e) {
+    S.err = why(e);
+  }
+  render();
+});
+export {
+  shiftNow
+};
+
+</script>
+</body></html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اختبار الدخول - محطة</title>
+<style>
+:root{--bg:#0f1720;--card:#18232f;--tx:#e8eef4;--mut:#9fb0c0;--ok:#35c27a;--bad:#ff6b6b;--ac:#3b9cff}
+@media (prefers-color-scheme: light){:root{--bg:#f2f5f8;--card:#fff;--tx:#14202b;--mut:#5b6b7a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.7 system-ui,Tahoma,sans-serif;padding:16px}
+main{max-width:520px;margin:0 auto}h1{font-size:22px}.card{background:var(--card);border-radius:14px;padding:16px;margin:12px 0}
+button,input{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid #5b6b7a55;margin:6px 0}
+button{background:var(--ac);color:#fff;border:0;font-weight:700;cursor:pointer}button.sec{background:transparent;color:var(--tx);border:1px solid #5b6b7a88}
+input{background:transparent;color:var(--tx)}.ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut);font-size:14px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #5b6b7a33}.row:last-child{border:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<h1>اختبار الدخول والاتصال</h1>
+<div class="card" id="boxLogin">
+  <p>اضغط الزر وادخل بحساب جوجل.</p>
+  <button id="btnLogin">الدخول بجوجل</button>
+  <div id="msgLogin" class="mut"></div>
+</div>
+
+<div class="card" id="boxUser" hidden>
+  <div class="row"><span>الحساب</span><b id="uEmail"></b></div>
+  <div class="row"><span>الحالة في النظام</span><b id="uState"></b></div>
+  <button class="sec" id="btnOut">تسجيل الخروج</button>
+</div>
+
+<div class="card" id="boxAdmin" hidden>
+  <b>التسجيل كمسؤول</b>
+  <p class="mut">إيميلك لازم يكون في قائمة المسؤولين. اكتب كلمة سر المسؤولين المشتركة (نفس الكلمة اللي حسبت بصمتها).</p>
+  <input id="pw" type="password" placeholder="كلمة سر المسؤولين" autocomplete="off">
+  <button id="btnAdmin">تسجيل كمسؤول</button>
+  <div id="msgAdmin"></div>
+</div>
+
+<div class="card" id="boxCheck" hidden>
+  <b>فحص الاتصال بقاعدة البيانات</b>
+  <div id="checks"></div>
+</div>
+</main>
+
+<script type="module">
+import { firebaseConfig, STATION_ID } from './firebase-config.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+const $ = (id) => document.getElementById(id);
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const ERR = {
+  'permission-denied': 'مرفوض من قواعد الأمان (الإيميل مش في قائمة المسؤولين، أو كلمة السر غلط، أو القواعد لسه مش منشورة).',
+  'unavailable': 'مفيش اتصال بالإنترنت أو بقاعدة البيانات.',
+  'auth/popup-closed-by-user': 'قفلت نافذة الدخول قبل ما تكمل.',
+  'auth/unauthorized-domain': 'الدومين ده مش مضاف في Authentication ثم Settings ثم Authorized domains.',
+  'auth/popup-blocked': 'المتصفح منع نافذة الدخول. اسمح بالنوافذ المنبثقة وجرّب تاني.',
+};
+const why = (e) => ERR[e.code] || ERR[(e.code || '').replace('firestore/', '')] || (e.code ? e.code + ': ' : '') + (e.message || e);
+
+$('btnLogin').onclick = async () => {
+  $('msgLogin').textContent = '';
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { $('msgLogin').innerHTML = '<span class="bad">' + why(e) + '</span>'; }
+};
+$('btnOut').onclick = () => signOut(auth);
+
+const sha256 = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const label = (u) => !u ? 'غير مسجل بعد' : ({ admin: 'مسؤول', operator: 'مشغل', viewer: 'إداري' }[u.role] || u.role) + ' - ' + ({ approved: 'مقبول', pending: 'بانتظار الموافقة', rejected: 'مرفوض', deleted: 'محذوف' }[u.status] || u.status);
+
+async function refresh(user) {
+  const ref = doc(db, 'users', user.uid);
+  let snap = await getDoc(ref);
+  if (!snap.exists()) {
+    await setDoc(ref, { email: user.email.toLowerCase(), name: (user.displayName || user.email).slice(0, 40), role: 'operator', status: 'pending', stations: [], createdAt: Date.now() });
+    snap = await getDoc(ref);
+  }
+  const u = snap.data();
+  $('uState').textContent = label(u);
+  $('boxAdmin').hidden = u.role === 'admin' && u.status === 'approved';
+  await runChecks(u);
+}
+
+async function runChecks(u) {
+  const out = [];
+  const add = (name, ok, detail) => out.push(`<div class="row"><span>${name}</span><b class="${ok ? 'ok' : 'bad'}">${ok ? 'تمام' : 'فشل'}${detail ? ' <span class="mut">' + detail + '</span>' : ''}</b></div>`);
+  add('قراءة مستند المستخدم', true, '');
+  const isAdmin = u.role === 'admin' && u.status === 'approved';
+  if (isAdmin) {
+    try { const s = await getDoc(doc(db, 'stations', STATION_ID)); add('قراءة محطة ' + STATION_ID, s.exists(), s.exists() ? (s.data().name || '') : 'المستند مش موجود'); } catch (e) { add('قراءة محطة ' + STATION_ID, false, why(e)); }
+    try { await getDoc(doc(db, 'config', 'adminGate')); add('كلمة السر مخفية عن العميل', false, 'القراءة نجحت وده غلط'); } catch (e) { add('كلمة السر مخفية عن العميل', e.code === 'permission-denied', ''); }
+  }
+  $('checks').innerHTML = out.join(''); $('boxCheck').hidden = false;
+}
+
+$('btnAdmin').onclick = async () => {
+  const user = auth.currentUser, pw = $('pw').value;
+  if (!pw) { $('msgAdmin').innerHTML = '<span class="bad">اكتب كلمة السر</span>'; return; }
+  try {
+    await updateDoc(doc(db, 'users', user.uid), { role: 'admin', status: 'approved', stations: [STATION_ID], adminProof: await sha256(pw) });
+    $('msgAdmin').innerHTML = '<span class="ok">اتسجلت كمسؤول</span>'; $('pw').value = '';
+    await refresh(user);
+  } catch (e) { $('msgAdmin').innerHTML = '<span class="bad">' + why(e) + '</span>'; }
+};
+
+onAuthStateChanged(auth, async (user) => {
+  $('boxLogin').hidden = !!user; $('boxUser').hidden = !user;
+  if (!user) { $('boxAdmin').hidden = true; $('boxCheck').hidden = true; return; }
+  $('uEmail').textContent = user.email;
+  if (!user.emailVerified) { $('uState').innerHTML = '<span class="bad">الإيميل غير موثق</span>'; return; }
+  try { await refresh(user); } catch (e) { $('uState').innerHTML = '<span class="bad">' + why(e) + '</span>'; }
+});
+</script>
+</body></html>

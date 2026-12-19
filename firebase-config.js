@@ -10,4 +10,5 @@ export const firebaseConfig = {
 };
 export const STATION_ID = "HH";
 // رابط سكريبت قراءة الصور (ocr-firebase.gs) بعد ما تنشره كـ Web app. سيبه فاضي لو لسه ما نشرتوش: القراءة هتبقى يدوي.
-export const OCR_URL = "";
+export const OCR_URL = "https://script.google.com/macros/s/AKfycbzIY_XG76u8vloMRTFeun9-YiCfNE4lAoe-R1ljJzeSXGBRZpOp1vJsjrQfLUpL33yD/exec
+";

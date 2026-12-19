@@ -1001,12 +1001,12 @@ var actions = {
   },
   openDrive: function () { toast('جاري فتح الدرايف…'); api('driveLinks').then(function (r) { if (!r.ok) return notice(h(r.error)); window.open(r.month, '_blank'); }); },
   makeDayReport: function () {
-    if (S.fly) return; S.fly = true; busy(true, 'جاري إنشاء تقرير اليوم… ثواني');
-    api('dayReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });
+    if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, 'جاري إنشاء تقرير اليوم… ثواني');
+    api('dayReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } if (w) w.location.href = r.url; else window.open(r.url, '_blank'); });
   },
   makeReport: function () {
-    if (S.fly) return; S.fly = true; busy(true, 'جاري إنشاء التقرير… ثواني');
-    api('monthReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) return notice(h(r.error)); window.open(r.url, '_blank'); });
+    if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, 'جاري إنشاء التقرير… ثواني');
+    api('monthReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } if (w) w.location.href = r.url; else window.open(r.url, '_blank'); });
   }
 };
 function syncEdit() {
@@ -1041,8 +1041,8 @@ function vHub() {
   var nt = notifState();
   return '<div class="screen">' + top('اختر القسم', adm ? 'toAdmin' : '') + connLine() + bar +
     '<div class="hubgrid"><button class="tile" data-act="toPumps"><span class="ico">' + ic('gauge', 24) + '</span><span class="t">التصرف وعدد الساعات<small>تشغيل وفصل المضخات وقراءة العداد</small></span></button>' +
-    '<button class="tile" data-act="toLevels"><span class="ico">' + ic('hist', 24) + '</span><span class="t">المناسيب والجهود<small>تسجيل أول 30 دقيقة من كل ساعة</small></span></button>' +
-    '<button class="tile" data-act="toTherm"><span class="ico">' + ic('hour', 24) + '</span><span class="t">درجات الحرارة والاهتزازات والتيار<small>كل ساعتين ونصف · المضخات الشغالة</small></span></button>' +
+    '<button class="tile" data-act="toLevels"><span class="ico">' + ic('hist', 24) + '</span><span class="t">المناسيب والجهود<small>تسجيل كل ساعة</small></span></button>' +
+    '<button class="tile" data-act="toTherm"><span class="ico">' + ic('hour', 24) + '</span><span class="t">درجات الحرارة والاهتزازات والتيار<small>كل ساعتين · المضخات الشغالة</small></span></button>' +
     (adm ? '<button class="tile" data-act="toAlarms"><span class="ico">' + ic('alert', 24) + '</span><span class="t">سجل الإنذارات<small>حرارة واهتزاز وتيار</small></span></button>' : '') + '</div>' +
     '<div class="sp"></div>' + (nt.supported ? '<div class="crewbar" style="margin-top:16px"><span>تنبيهات المواعيد<br><small style="color:var(--tx2)">بتشتغل والتطبيق مفتوح أو في الخلفية، ومش مضمونة لو اتقفل.</small></span><button class="btn sm" data-act="notifToggle">' + (nt.on ? 'إيقاف' : 'تفعيل') + '</button></div>' : '') +
     (adm ? '' : '<button class="btn sm" style="align-self:center;margin-top:14px" data-act="logout">تسجيل خروج</button>') + '</div>';

@@ -9,3 +9,5 @@ export const firebaseConfig = {
   appId: "1:896882997559:web:b0fda28c20ec7d6e1302b2",
 };
 export const STATION_ID = "HH";
+// رابط سكريبت قراءة الصور (ocr-firebase.gs) بعد ما تنشره كـ Web app. سيبه فاضي لو لسه ما نشرتوش: القراءة هتبقى يدوي.
+export const OCR_URL = "";

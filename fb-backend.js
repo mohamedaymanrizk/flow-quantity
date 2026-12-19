@@ -1,8 +1,8 @@
 // public/fb-backend.js
-import { firebaseConfig, STATION_ID } from "./firebase-config.js";
+import { firebaseConfig, STATION_ID, OCR_URL } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, writeBatch, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 // public/lib/config.js
 var TZ = "Africa/Cairo";
@@ -38,6 +38,11 @@ var hhmm = (ms) => {
   const p = parts(ms);
   return `${pad(p.H)}:${pad(p.M)}`;
 };
+var fmt = (ms) => {
+  const p = parts(ms);
+  return `${p.y}-${pad(p.m)}-${pad(p.d)} ${pad(p.H)}:${pad(p.M)}:${pad(p.S)}`;
+};
+var daysInMonth = (mk) => new Date(Date.UTC(Number(mk.slice(0, 4)), Number(mk.slice(5, 7)), 0)).getUTCDate();
 
 // public/lib/calc.js
 function runIntervalsFor(dayStart2, end, evs) {
@@ -102,9 +107,31 @@ function volumeDetail(intervals, readings, maxAge = MAX_READING_AGE_MS) {
   d.vol = d.actVol + d.estVol;
   return d;
 }
+function unionMs(listOfIntervalLists) {
+  const all = [];
+  for (const l of listOfIntervalLists) for (const i of l) all.push([i[0], i[1]]);
+  all.sort((x, y) => x[0] - y[0]);
+  let total = 0, curS = null, curE = null;
+  for (const i of all) {
+    if (curS === null) {
+      curS = i[0];
+      curE = i[1];
+    } else if (i[0] <= curE) curE = Math.max(curE, i[1]);
+    else {
+      total += curE - curS;
+      curS = i[0];
+      curE = i[1];
+    }
+  }
+  if (curS !== null) total += curE - curS;
+  return total;
+}
+var round2 = (x) => Math.round(x * 100) / 100;
 
 // public/lib/schedule.js
 var FLOW_HOURS = 4;
+var THERM_HOURS = 2;
+var LEVEL_HOURS = 1;
 function periodOf(ms, len) {
   const p = parts(ms), day = dayKey(ms), idx = Math.floor(p.H / len);
   const startH = idx * len, start = toMs(p.y, p.m, p.d, startH, 0);
@@ -112,6 +139,8 @@ function periodOf(ms, len) {
   return { day, idx, start, end, label: `${pad(startH)}:00 - ${pad((startH + len) % 24)}:00`, perDay: 24 / len };
 }
 var flowSlot = (ms) => periodOf(ms, FLOW_HOURS);
+var thermPeriod = (ms) => periodOf(ms, THERM_HOURS);
+var levelHour = (ms) => periodOf(ms, LEVEL_HOURS);
 
 // public/lib/summary.js
 function buildSummary(pumps, lastLevels, nowMs) {
@@ -271,6 +300,13 @@ var meRes = async () => {
   const wantAdmin = localStorage.getItem("fb-wantAdmin:" + u.uid);
   if (!ME || ME.status === "pending" && wantAdmin) return { ok: true, status: "none", email: u.email, name: u.displayName || "", session: "fb" };
   const r = { ok: true, status: ME.status, role: ME.role, name: ME.name, email: ME.email, session: "fb", pumps: NP, minFlow: 0, maxFlow: 15 };
+  if (ME.status === "approved" && ME.role === "admin") {
+    try {
+      await getDoc(doc(db, "adminEmails", "_probe_"));
+    } catch (e) {
+      return { ok: true, status: "reauth", role: "admin", name: ME.name, email: ME.email, session: "fb" };
+    }
+  }
   if (ME.status === "approved") {
     r.shift = await currentShift();
     try {
@@ -320,7 +356,10 @@ async function userAction(q) {
   });
   if (!t) return fail("\u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F.");
   const approve = q.op === "approve";
-  await updateDoc(t.ref, { status: approve ? "approved" : t.data().status === "approved" ? "deleted" : "rejected", stations: approve ? [SID] : [] });
+  const nst = approve ? "approved" : t.data().status === "approved" ? "deleted" : "rejected", bb = writeBatch(db);
+  bb.update(t.ref, { status: nst, stations: approve ? [SID] : [] });
+  audit(bb, approve ? "\u0642\u0628\u0648\u0644 \u0645\u0634\u063A\u0644" : nst === "deleted" ? "\u062D\u0630\u0641 \u0645\u0634\u063A\u0644" : "\u0631\u0641\u0636 \u0637\u0644\u0628", `${t.data().name} (${t.data().email})`, "");
+  await bb.commit();
   return usersList();
 }
 async function adminMails(q) {
@@ -331,7 +370,335 @@ async function adminMails(q) {
   qs.forEach((d) => emails.push(d.id));
   return { ok: true, emails };
 }
-var SOON = (what) => fail(`${what}: \u0644\u0633\u0647 \u0628\u0646\u0648\u0635\u0651\u0644\u0647 \u0628\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062C\u062F\u064A\u062F\u0629.`);
+var LIMS = { suction: [148.5, 152.5], discharge: [174, 176], mv: [10.5, 12.5], lv: [360, 400] };
+var MVG = [[1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]];
+var audit = (b, action, details, reason) => b.set(doc(scol("audit")), { actor: auth.currentUser.uid, name: ME.name, email: ME.email, action, details, reason: reason || "", at: Date.now() });
+async function runningList() {
+  const ps = await getDocs(scol("pumps")), r = [];
+  ps.forEach((d) => {
+    if (d.data().status === "running") r.push(Number(d.id));
+  });
+  return r.sort((a, b) => a - b);
+}
+async function levelsState() {
+  const now = Date.now(), lh = levelHour(now), H = parts(now).H;
+  const [running, ld, sh] = await Promise.all([runningList(), getDoc(sref("days", lh.day, "levels", String(H))), currentShift()]);
+  return { ok: true, now, hour: H, open: true, closesAt: lh.end, nextAt: lh.end, nextLabel: pad((H + 1) % 24) + ":00", ruler: H === 12 || H === 17, done: ld.exists(), running, shift: sh || shiftInfo(), limits: LIMS, groups: MVG };
+}
+var numIn = (x, lim, label) => {
+  if (x === "" || x === null || x === void 0) throw new Error("\u0627\u0643\u062A\u0628 " + label + ".");
+  const n = Number(x);
+  if (!isFinite(n)) throw new Error(label + ": \u0631\u0642\u0645 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.");
+  if (n < lim[0] || n > lim[1]) throw new Error(label + " \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0628\u064A\u0646 " + lim[0] + " \u0648 " + lim[1] + ".");
+  return Math.round(n * 100) / 100;
+};
+async function saveLevels(q) {
+  const now = Date.now(), lh = levelHour(now), H = parts(now).H, ruler = H === 12 || H === 17;
+  const sh = await currentShift();
+  if (!isAdmin() && !sh) return fail("\u0633\u062C\u0651\u0644 \u0637\u0627\u0642\u0645 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0627\u0644\u0623\u0648\u0644.", "SHIFT");
+  const lref = sref("days", lh.day, "levels", String(H));
+  if ((await getDoc(lref)).exists()) return fail("\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0647\u0630\u0647 \u0627\u0644\u0633\u0627\u0639\u0629 \u0628\u0627\u0644\u0641\u0639\u0644. \u0627\u0644\u0645\u0648\u0639\u062F \u0627\u0644\u0642\u0627\u062F\u0645 \u0627\u0644\u0633\u0627\u0639\u0629 " + pad((H + 1) % 24) + ":00.");
+  const ps = await getDocs(scol("pumps")), pumps = {};
+  ps.forEach((d) => {
+    pumps[d.id] = d.data();
+  });
+  const real = Object.keys(pumps).filter((k) => pumps[k].status === "running").map(Number).sort((a, b2) => a - b2);
+  const sel = [...new Set((Array.isArray(q.pumps) ? q.pumps : []).map(Number))].sort((a, b2) => a - b2);
+  if (sel.some((p) => !(p >= 1 && p <= NP))) return fail("\u0631\u0642\u0645 \u0645\u0636\u062E\u0629 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.");
+  const extra = sel.filter((p) => !real.includes(p)), miss = real.filter((p) => !sel.includes(p));
+  if (extra.length || miss.length) return fail("\u0627\u062E\u062A\u064A\u0627\u0631 \u0627\u0644\u0645\u0636\u062E\u0627\u062A \u0644\u0627 \u064A\u0637\u0627\u0628\u0642 \u062D\u0627\u0644\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0641\u0639\u0644\u064A\u0629." + (extra.length ? " \u0645\u062E\u062A\u0627\u0631\u0629 \u0648\u0647\u064A \u0648\u0627\u0642\u0641\u0629: " + extra.join("\u060C ") + "." : "") + (miss.length ? " \u0634\u063A\u0627\u0644\u0629 \u0648\u063A\u064A\u0631 \u0645\u062E\u062A\u0627\u0631\u0629: " + miss.join("\u060C ") + "." : "") + " \u0639\u062F\u0651\u0644 \u0627\u0644\u0627\u062E\u062A\u064A\u0627\u0631 \u0623\u0648 \u0635\u062D\u0651\u062D \u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u0636\u062E\u0627\u062A.", "PUMPMATCH");
+  if (ruler && q.rulerDone !== true) return fail("\u062A\u0635\u0648\u064A\u0631 \u0645\u0633\u0637\u0631\u0629 \u0627\u0644\u0637\u0631\u062F \u0625\u062C\u0628\u0627\u0631\u064A \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0641\u062A\u0631\u0629.", "RULER");
+  let suction, discharge, lv;
+  const mv = {};
+  try {
+    suction = numIn(q.suction, LIMS.suction, "\u0645\u0646\u0633\u0648\u0628 \u0627\u0644\u0633\u062D\u0628");
+    discharge = numIn(q.discharge, LIMS.discharge, "\u0645\u0646\u0633\u0648\u0628 \u0627\u0644\u0637\u0631\u062F");
+    lv = numIn(q.lv, LIMS.lv, "\u062C\u0647\u062F \u0627\u0644\u0645\u0646\u062E\u0641\u0636");
+    MVG.forEach((g, i) => {
+      if (g.some((p) => sel.includes(p))) mv[String(i + 1)] = numIn(q.mv && q.mv[i + 1], LIMS.mv, "\u062C\u0647\u062F \u0627\u0644\u0645\u062A\u0648\u0633\u0637 (\u0645\u0636\u062E\u0627\u062A " + g.join("\u060C ") + ")");
+    });
+  } catch (e) {
+    return fail(e.message);
+  }
+  const b = writeBatch(db), sid = shiftInfo().id;
+  b.set(lref, { hour: H, suction, discharge, mv, lv, pumps: sel, rulerDone: ruler, by: auth.currentUser.uid, byName: ME.name, shiftId: sid, measuredAt: now, opId: String(q.opId || ""), createdAt: now });
+  b.set(sref("summary", "live"), buildSummary(Object.values(pumps), { suction, discharge, measuredAt: now }, now));
+  await b.commit();
+  return { ok: true, record: { at: now, hour: H, suction, discharge, pumps: sel, mv, lv, shift: sh || shiftInfo() } };
+}
+var TV = {
+  x105: [
+    { ch: "AI_VAL1", desc: "Motor NDE Vib", kind: "vib", lim: 6 },
+    { ch: "AI_VAL2", desc: "Motor DE Vib", kind: "vib", lim: 6 },
+    { ch: "AI_VAL3", desc: "Gearbox oil after cooling", pt: "A7", kind: "temp", lim: 70 },
+    { ch: "AI_VAL4", desc: "Gearbox oil before cooling", pt: "A6", kind: "temp", lim: 75 },
+    { ch: "AI_VAL5", desc: "Gearbox bearing Shaft 1.1", pt: "A8", kind: "temp", lim: 80 },
+    { ch: "AI_VAL6", desc: "Shaft 1.2", pt: "A9", kind: "temp", lim: 80 },
+    { ch: "AI_VAL7", desc: "Shaft 2.1", pt: "A10", kind: "temp", lim: 80 },
+    { ch: "AI_VAL8", desc: "Shaft 2.2", pt: "A11", kind: "temp", lim: 80 }
+  ],
+  x110: [
+    { ch: "AI_VAL1", desc: "Pump TB Vib", kind: "vib", lim: 6 },
+    { ch: "AI_VAL3", desc: "Motor winding U", pt: "A1", kind: "temp", lim: 130 },
+    { ch: "AI_VAL4", desc: "Motor winding V", pt: "A2", kind: "temp", lim: 130 },
+    { ch: "AI_VAL5", desc: "Motor winding W", pt: "A3", kind: "temp", lim: 130 },
+    { ch: "AI_VAL6", desc: "Motor bearing DE", pt: "A5", kind: "temp", lim: 110 },
+    { ch: "AI_VAL7", desc: "Motor bearing NDE", pt: "A4", kind: "temp", lim: 110 },
+    { ch: "AI_VAL8", desc: "Pump bearing/cooling TB", pt: "A12", kind: "temp", lim: 90 }
+  ]
+};
+var TV_CUR = [150, 210];
+var tvNum = (x, label) => {
+  const s = String(x === void 0 || x === null ? "" : x).replace(/,/g, ".").trim();
+  if (s === "") throw new Error("\u0627\u0643\u062A\u0628 " + label + ".");
+  const n = Number(s);
+  if (!isFinite(n) || !/^-?\d+(\.\d+)?$/.test(s) || Math.abs(n) > 1e5) throw new Error(label + ": \u0631\u0642\u0645 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.");
+  return n;
+};
+var tvValues = (src, screen) => {
+  const o = {};
+  TV[screen].forEach((c) => {
+    o[c.ch] = tvNum(src && src[c.ch], screen.toUpperCase() + " - " + c.desc + (c.pt ? " " + c.pt : "") + " (" + c.ch + ")");
+  });
+  return o;
+};
+function tvAlarms(x105, x110, cur) {
+  const a = [];
+  [["x105", x105], ["x110", x110]].forEach(([sc, vals]) => TV[sc].forEach((c) => {
+    const v = Number(vals[c.ch]);
+    if (v >= c.lim) a.push({ screen: sc.toUpperCase(), point: c.pt || c.desc + " (" + c.ch + ")", value: v, limit: c.lim, kind: c.kind });
+  }));
+  if (cur < TV_CUR[0] || cur > TV_CUR[1]) a.push({ screen: "\u0627\u0644\u062A\u064A\u0627\u0631", point: "\u0645\u062A\u0648\u0633\u0637 \u0627\u0644\u062A\u064A\u0627\u0631", value: cur, limit: cur < TV_CUR[0] ? TV_CUR[0] : TV_CUR[1], kind: "current", note: cur < TV_CUR[0] ? "\u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u0646\u0637\u0627\u0642 \u0627\u0644\u0637\u0628\u064A\u0639\u064A (150 \u0625\u0644\u0649 210)" : "\u0623\u0639\u0644\u0649 \u0645\u0646 \u0627\u0644\u0646\u0637\u0627\u0642 \u0627\u0644\u0637\u0628\u064A\u0639\u064A (150 \u0625\u0644\u0649 210)" });
+  return a;
+}
+var tvPublic = () => {
+  const o = {};
+  Object.keys(TV).forEach((s) => {
+    o[s] = TV[s].map((c) => ({ ch: c.ch, desc: c.desc, pt: c.pt || "", kind: c.kind, lim: c.lim }));
+  });
+  return o;
+};
+async function thermState() {
+  const now = Date.now(), tp = thermPeriod(now);
+  const [ps, ts, als, sh] = await Promise.all([getDocs(scol("pumps")), getDocs(scol("days", tp.day, "thermal")), getDocs(query(scol("alarms"), where("date", "==", tp.day))), currentShift()]);
+  const doneSet = /* @__PURE__ */ new Set();
+  ts.forEach((d) => {
+    const x = d.data();
+    if (x.period === tp.idx) doneSet.add(x.pump);
+  });
+  const ac = {};
+  als.forEach((d) => {
+    const x = d.data();
+    ac[x.pump] = (ac[x.pump] || 0) + 1;
+  });
+  const pumps = [];
+  ps.forEach((d) => {
+    const id = Number(d.id);
+    if (d.data().status === "running") pumps.push({ id, done: doneSet.has(id), alarms: ac[id] || 0 });
+  });
+  pumps.sort((a, b) => a.id - b.id);
+  return { ok: true, now, open: true, label: tp.label, endsAt: tp.end, nextLabel: pad((tp.idx * 2 + 2) % 24) + ":00", period: tp.idx, pumps, shift: sh || shiftInfo(), screens: tvPublic() };
+}
+async function thermSave(q) {
+  const now = Date.now(), tp = thermPeriod(now), p = Number(q.pump);
+  const sh = await currentShift();
+  if (!isAdmin() && !sh) return fail("\u0633\u062C\u0651\u0644 \u0637\u0627\u0642\u0645 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0627\u0644\u0623\u0648\u0644.", "SHIFT");
+  if (!(p >= 1 && p <= NP) || p !== Math.floor(p)) return fail("\u0631\u0642\u0645 \u0645\u0636\u062E\u0629 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.");
+  const pd = (await getDoc(sref("pumps", String(p)))).data();
+  if (!pd || pd.status !== "running") return fail("\u0627\u0644\u0645\u0636\u062E\u0629 " + p + " \u0645\u062A\u0648\u0642\u0641\u0629. \u0644\u0627 \u064A\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0645\u0636\u062E\u0629 \u0645\u062A\u0648\u0642\u0641\u0629.", "STOPPED");
+  const tref = sref("days", tp.day, "thermal", `${tp.idx}_${p}`);
+  if ((await getDoc(tref)).exists()) return fail("\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0645\u0636\u062E\u0629 " + p + " \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0641\u062A\u0631\u0629 \u0628\u0627\u0644\u0641\u0639\u0644. \u0627\u0644\u062A\u0639\u062F\u064A\u0644 \u0628\u0639\u062F \u0627\u0644\u062D\u0641\u0638 \u0645\u0646 \u0627\u0644\u0645\u0633\u0624\u0648\u0644 \u0641\u0642\u0637.", "DUP");
+  let x105, x110, cur;
+  try {
+    x105 = tvValues(q.x105, "x105");
+    x110 = tvValues(q.x110, "x110");
+    cur = tvNum(q.current, "\u0645\u062A\u0648\u0633\u0637 \u0627\u0644\u062A\u064A\u0627\u0631 (A)");
+  } catch (e) {
+    return fail(e.message);
+  }
+  const sources = { x105: q.src && q.src.x105 === "ocr" ? "ocr" : "manual", x110: q.src && q.src.x110 === "ocr" ? "ocr" : "manual" }, alarms = tvAlarms(x105, x110, cur), sid = shiftInfo().id;
+  const b = writeBatch(db);
+  b.set(tref, { period: tp.idx, pump: p, x105, x110, current: cur, sources, alarms, by: auth.currentUser.uid, byName: ME.name, shiftId: sid, measuredAt: now, opId: String(q.opId || ""), createdAt: now });
+  alarms.forEach((a) => b.set(doc(scol("alarms")), { date: tp.day, time: fmt(now), period: tp.label, pump: p, ...a, note: a.note || "", shiftId: sid, user: ME.name, ts: now, by: auth.currentUser.uid }));
+  await b.commit();
+  return { ok: true, record: { id: `${tp.idx}_${p}`, pump: p, period: tp.label, alarms, x105, x110, current: cur } };
+}
+async function alarmsList() {
+  const qs = await getDocs(query(scol("alarms"), orderBy("ts", "desc"), limit(150))), out = [];
+  qs.forEach((d) => {
+    const a = d.data();
+    out.push({ date: a.date, time: a.time, period: a.period, pump: a.pump, point: a.point, screen: a.screen, value: a.value, limit: a.limit, kind: a.kind, user: a.user, note: a.note });
+  });
+  return { ok: true, alarms: out };
+}
+async function ocrCall(action, q) {
+  if (!OCR_URL) return { ok: true, value: "", values: {}, noKey: true };
+  try {
+    const tok = await auth.currentUser.getIdToken();
+    const r = await fetch(OCR_URL, { method: "POST", body: JSON.stringify({ ...q, action, idToken: tok }), redirect: "follow" });
+    return await r.json();
+  } catch (e) {
+    return fail("\u0644\u0627 \u064A\u0648\u062C\u062F \u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0625\u0646\u062A\u0631\u0646\u062A.", "NET");
+  }
+}
+async function readingGet(q) {
+  const d = await getDoc(sref("days", String(q.date), "readings", `${Number(q.pump)}_${Number(q.slot)}`)), r = d.exists() ? d.data() : null;
+  return { ok: true, exists: true, found: !!r, value: r ? r.value : null, valve: r ? r.valve ?? "" : null, name: r ? r.byName || "" : "" };
+}
+async function editReading(q) {
+  const day = String(q.date), p = Number(q.pump), s = Number(q.slot), v = Number(q.value), reason = String(q.reason || "").trim();
+  if (!reason) return fail("\u0627\u0643\u062A\u0628 \u0633\u0628\u0628 \u0627\u0644\u062A\u0639\u062F\u064A\u0644.");
+  if (!isFinite(v) || q.value === "" || v < 0 || v > 15) return fail("\u0627\u0644\u0642\u064A\u0645\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0628\u064A\u0646 0.0 \u0648 15.0 \u0645\xB3/\u062B.");
+  if (!(p >= 1 && p <= NP) || !(s >= 0 && s <= 5) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail("\u0628\u064A\u0627\u0646\u0627\u062A \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629.");
+  const hasValve = q.valve !== void 0 && q.valve !== null && q.valve !== "", vl = hasValve ? Math.round(Number(q.valve) * 10) / 10 : null;
+  if (hasValve && !(vl >= 0 && vl <= 100)) return fail("\u0646\u0633\u0628\u0629 \u0641\u062A\u062D \u0627\u0644\u0645\u062D\u0628\u0633 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 \u0628\u064A\u0646 0 \u0648 100.");
+  const rref = sref("days", day, "readings", `${p}_${s}`), ex = await getDoc(rref), now = Date.now(), b = writeBatch(db), uid = auth.currentUser.uid;
+  if (ex.exists()) {
+    const o = ex.data(), patch = { value: round2(v), source: "admin-edit", lastEditReason: reason, lastEditBy: uid, lastEditAt: now };
+    if (hasValve) patch.valve = vl;
+    b.update(rref, patch);
+    audit(b, "\u062A\u0639\u062F\u064A\u0644 \u0642\u0631\u0627\u0621\u0629", `${day} - \u0645\u0636\u062E\u0629 ${p} - ${pad(s * 4)}:00 - ${o.value} \u2190 ${round2(v)}`, reason);
+  } else {
+    const tm = String(q.time || "").trim();
+    if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(tm)) return fail("\u0627\u0643\u062A\u0628 \u0648\u0642\u062A \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0641\u0639\u0644\u064A (\u0633\u0627\u0639\u0629:\u062F\u0642\u064A\u0642\u0629) \u0639\u0634\u0627\u0646 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u062A\u062A\u0636\u0627\u0641.");
+    const [y, m, d] = day.split("-").map(Number), [hh, mm] = tm.split(":").map(Number), t = toMs(y, m, d, hh, mm);
+    const lo = toMs(y, m, d, s * 4, 0), hi = toMs(y, m, d, s * 4 + 4, 0);
+    if (t < lo || t >= hi) return fail("\u0648\u0642\u062A \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u062F\u0627\u062E\u0644 \u0641\u062A\u0631\u0629 \u0627\u0644\u062E\u0627\u0646\u0629 (" + pad(s * 4) + ":00 \u0644\u062D\u062F \u0642\u0628\u0644 " + pad((s * 4 + 4) % 24) + ":00).");
+    if (t > now) return fail("\u0648\u0642\u062A \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0644\u0627 \u064A\u0645\u0643\u0646 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0641\u064A \u0627\u0644\u0645\u0633\u062A\u0642\u0628\u0644.");
+    b.set(rref, { pump: p, slot: s, value: round2(v), valve: vl, measuredAt: t, by: uid, byName: ME.name, shiftId: "admin", source: "admin-add", opId: String(q.opId || ""), createdAt: now, lastEditReason: reason, lastEditBy: uid, lastEditAt: now });
+    audit(b, "\u0625\u0636\u0627\u0641\u0629 \u0642\u0631\u0627\u0621\u0629", `${day} - \u0645\u0636\u062E\u0629 ${p} - ${pad(s * 4)}:00 \u2190 ${round2(v)}`, reason);
+  }
+  await b.commit();
+  return { ok: true };
+}
+async function listLog() {
+  const qs = await getDocs(query(scol("audit"), orderBy("at", "desc"), limit(100))), items = [];
+  qs.forEach((d) => {
+    const a = d.data();
+    items.push({ time: fmt(a.at).slice(0, 16), name: a.name, action: a.action, details: a.details, reason: a.reason });
+  });
+  return { ok: true, items };
+}
+async function changePassword(q) {
+  const oldPw = String(q.oldPassword || ""), n1 = String(q.newPassword || ""), n2 = String(q.newPassword2 || "");
+  if (n1 !== n2) return fail("\u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u0627\u0644\u062C\u062F\u064A\u062F\u0629 \u063A\u064A\u0631 \u0645\u062A\u0637\u0627\u0628\u0642\u0629.");
+  if (n1.length < 6) return fail("\u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u0627\u0644\u062C\u062F\u064A\u062F\u0629 \u0644\u0627\u0632\u0645 \u062A\u0643\u0648\u0646 6 \u062E\u0627\u0646\u0627\u062A \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644.");
+  if (await sha256(oldPw) !== ME.adminProof) return fail("\u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629.", "BADPW");
+  const h = await sha256(n1), b = writeBatch(db);
+  b.set(doc(db, "config", "adminGate"), { hash: h, stations: ME.stations, ver: Date.now() });
+  b.update(doc(db, "users", auth.currentUser.uid), { adminProof: h });
+  audit(b, "\u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631", "\u0628\u0627\u0642\u064A \u0627\u0644\u0645\u0633\u0624\u0648\u0644\u064A\u0646 \u0644\u0627\u0632\u0645 \u064A\u0633\u062C\u0644\u0648\u0627 \u0628\u0627\u0644\u0643\u0644\u0645\u0629 \u0627\u0644\u062C\u062F\u064A\u062F\u0629", "");
+  await b.commit();
+  await loadMe();
+  return { ok: true };
+}
+async function adminReauth(q) {
+  try {
+    await updateDoc(doc(db, "users", auth.currentUser.uid), { adminProof: await sha256(String(q.password || "")) });
+  } catch (e) {
+    return fail("\u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629.", "BADPW");
+  }
+  await loadMe();
+  return meRes();
+}
+var esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var nfmt = (n, d = 0) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+function volumesFor(day, evByPump, readsByPump, statusNow, now) {
+  const ds = dayStart(day), end = Math.min(now, nextDayStart(day)), per = {}, lists = [];
+  let vol = 0, ms = 0;
+  for (let i = 1; i <= NP; i++) {
+    const e = (evByPump[i] || []).slice().sort((a, b) => a.at - b.at);
+    if (!e.some((x) => x.at <= ds)) e.unshift({ at: ds - 1, type: day === dayKey(now) && statusNow[i] === "running" && !e.length ? "start" : "stop" });
+    const iv = runIntervalsFor(ds, end, e), d = volumeDetail(iv, readsByPump[i] || []), run = iv.reduce((a, x) => a + (x[1] - x[0]), 0);
+    per[i] = { vol: d.vol, ms: run };
+    vol += d.vol;
+    ms += run;
+    lists.push(iv);
+  }
+  return { per, vol, ms, stationMs: unionMs(lists) };
+}
+async function loadEvents(fromMs, toMs_) {
+  const es = await getDocs(query(scol("events"), where("at", ">=", fromMs), where("at", "<", toMs_))), by = {};
+  es.forEach((d) => {
+    const e = d.data();
+    (by[e.pump] = by[e.pump] || []).push({ at: e.at, type: e.type });
+  });
+  return by;
+}
+async function loadReadings(day) {
+  const rs = await getDocs(scol("days", day, "readings")), by = {}, cell = {};
+  rs.forEach((d) => {
+    const r = d.data();
+    (by[r.pump] = by[r.pump] || []).push({ t: r.measuredAt, v: r.value });
+    cell[`${r.pump}_${r.slot}`] = r;
+  });
+  return { by, cell };
+}
+var REP_CSS = "<style>@page{size:A4;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;color:#10203f;margin:0;padding:16px;font-size:13px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:18px 0 6px}.hd{background:#1a3a6e;color:#fff;padding:12px 16px;border-radius:8px;margin-bottom:12px}.hd small{display:block;opacity:.85;margin-top:4px}table{width:100%;border-collapse:collapse;margin-bottom:8px}th,td{border:1px solid #b9c3d3;padding:5px 6px;text-align:center}th{background:#e8eef8}tr:nth-child(even) td{background:#f6f8fc}.tot td{font-weight:700;background:#e8eef8!important}.k{display:flex;gap:10px;flex-wrap:wrap}.k div{flex:1;min-width:120px;border:1px solid #b9c3d3;border-radius:8px;padding:8px;text-align:center}.k b{display:block;font-size:18px}.nb{margin:10px 0}.nb button{font:inherit;padding:8px 18px}.ft{color:#667;font-size:11px;margin-top:10px}@media print{.nb{display:none}body{padding:0}}</style>";
+var openHtml = (title, body) => ({ ok: true, url: URL.createObjectURL(new Blob(['<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + "</title>" + REP_CSS + '</head><body><div class="nb"><button onclick="window.print()">\u0637\u0628\u0627\u0639\u0629 / \u062D\u0641\u0638 PDF</button></div>' + body + "</body></html>"], { type: "text/html;charset=utf-8" })) });
+async function dayReport() {
+  const now = Date.now(), day = dayKey(now), ds = dayStart(day), ps = await getDocs(scol("pumps")), st = {};
+  ps.forEach((d) => {
+    st[d.id] = d.data().status;
+  });
+  const [evs, rd, lv, th, al] = await Promise.all([loadEvents(ds - 14 * 864e5, nextDayStart(day)), loadReadings(day), getDocs(scol("days", day, "levels")), getDocs(scol("days", day, "thermal")), getDocs(query(scol("alarms"), where("date", "==", day)))]);
+  const V = volumesFor(day, evs, rd.by, st, now);
+  let rows = "", tv = 0;
+  for (let i = 1; i <= NP; i++) {
+    let c = "";
+    for (let k = 0; k < 6; k++) {
+      const r = rd.cell[`${i}_${k}`];
+      c += "<td>" + (r ? nfmt(r.value, 2) + (r.valve != null ? "<br><small>" + nfmt(r.valve, 0) + "%</small>" : "") : "-") + "</td>";
+    }
+    rows += `<tr><td>\u0645\u0636\u062E\u0629 ${i}</td>${c}<td>${nfmt(V.per[i].ms / 36e5, 2)}</td><td>${nfmt(V.per[i].vol)}</td></tr>`;
+    tv += V.per[i].vol;
+  }
+  const L = [];
+  lv.forEach((d) => L.push(d.data()));
+  L.sort((a, b) => a.hour - b.hour);
+  const lrows = L.map((x) => `<tr><td>${pad(x.hour)}:00</td><td>${nfmt(x.suction, 2)}</td><td>${nfmt(x.discharge, 2)}</td><td>${nfmt(x.lv, 1)}</td><td>${esc((x.pumps || []).join("\u060C "))}</td><td>${esc(x.byName)}</td></tr>`).join("");
+  const A = [];
+  al.forEach((d) => A.push(d.data()));
+  A.sort((a, b) => a.ts - b.ts);
+  const arows = A.map((x) => `<tr><td>${esc(String(x.time).slice(11, 16))}</td><td>${x.pump}</td><td>${esc(x.point)}</td><td>${esc(x.value)}</td><td>${esc(x.limit)}</td></tr>`).join("");
+  return openHtml("\u062A\u0642\u0631\u064A\u0631 \u0627\u0644\u064A\u0648\u0645 " + day, `<div class="hd"><h1>HASSAN HUSSEIN For Contracting &amp; Supply \u2014 \u0645\u062D\u0637\u0629 5</h1><small>\u062A\u0642\u0631\u064A\u0631 \u064A\u0648\u0645 ${day} \xB7 \u0635\u062F\u0631 ${fmt(now).slice(0, 16)}</small></div>
+  <div class="k"><div>\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\u0629<b>${nfmt(V.vol)} \u0645\xB3</b></div><div>\u0633\u0627\u0639\u0627\u062A \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0645\u062D\u0637\u0629<b>${nfmt(V.stationMs / 36e5, 2)}</b></div><div>\u0645\u062C\u0645\u0648\u0639 \u0633\u0627\u0639\u0627\u062A \u0627\u0644\u0645\u0636\u062E\u0627\u062A<b>${nfmt(V.ms / 36e5, 2)}</b></div><div>\u062A\u0633\u062C\u064A\u0644\u0627\u062A \u0627\u0644\u062D\u0631\u0627\u0631\u0629<b>${th.size}</b></div><div>\u0627\u0644\u0625\u0646\u0630\u0627\u0631\u0627\u062A<b>${A.length}</b></div></div>
+  <h2>\u0642\u0631\u0627\u0621\u0627\u062A \u0627\u0644\u062A\u0635\u0631\u0641 (\u0645\xB3/\u062B) \u0648\u0646\u0633\u0628\u0629 \u0627\u0644\u0645\u062D\u0628\u0633</h2><table><tr><th>\u0627\u0644\u0645\u0636\u062E\u0629</th>${[0, 4, 8, 12, 16, 20].map((h) => `<th>${pad(h)}:00</th>`).join("")}<th>\u0633\u0627\u0639\u0627\u062A \u0627\u0644\u062A\u0634\u063A\u064A\u0644</th><th>\u0627\u0644\u0643\u0645\u064A\u0629 \u0645\xB3</th></tr>${rows}<tr class="tot"><td colspan="7">\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A</td><td>${nfmt(V.ms / 36e5, 2)}</td><td>${nfmt(tv)}</td></tr></table>
+  <h2>\u0627\u0644\u0645\u0646\u0627\u0633\u064A\u0628 \u0648\u0627\u0644\u062C\u0647\u0648\u062F</h2>${lrows ? `<table><tr><th>\u0627\u0644\u0633\u0627\u0639\u0629</th><th>\u0627\u0644\u0633\u062D\u0628 (\u0645)</th><th>\u0627\u0644\u0637\u0631\u062F (\u0645)</th><th>\u062C\u0647\u062F \u0645\u0646\u062E\u0641\u0636 (\u0641\u0648\u0644\u062A)</th><th>\u0627\u0644\u0645\u0636\u062E\u0627\u062A \u0627\u0644\u0634\u063A\u0627\u0644\u0629</th><th>\u0627\u0644\u0645\u0633\u062C\u0651\u0644</th></tr>${lrows}</table>` : "<p>\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0633\u062C\u064A\u0644\u0627\u062A.</p>"}
+  <h2>\u0627\u0644\u0625\u0646\u0630\u0627\u0631\u0627\u062A</h2>${arows ? `<table><tr><th>\u0627\u0644\u0648\u0642\u062A</th><th>\u0627\u0644\u0645\u0636\u062E\u0629</th><th>\u0627\u0644\u0646\u0642\u0637\u0629</th><th>\u0627\u0644\u0642\u0631\u0627\u0621\u0629</th><th>\u0627\u0644\u062D\u062F</th></tr>${arows}</table>` : "<p>\u0644\u0627 \u062A\u0648\u062C\u062F \u0625\u0646\u0630\u0627\u0631\u0627\u062A.</p>"}
+  <p class="ft">\u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u0636\u062E\u0627\u062A \u0641\u064A \u0628\u062F\u0627\u064A\u0629 \u0627\u0644\u064A\u0648\u0645 \u0645\u062D\u0633\u0648\u0628\u0629 \u0645\u0646 \u0622\u062E\u0631 \u0639\u0645\u0644\u064A\u0629 \u062A\u0634\u063A\u064A\u0644/\u0641\u0635\u0644 \u062E\u0644\u0627\u0644 14 \u064A\u0648\u0645 \u0642\u0628\u0644\u0647.</p>`);
+}
+async function monthReport() {
+  const now = Date.now(), cur = dayKey(now), y = Number(cur.slice(0, 4)), m = Number(cur.slice(5, 7)), pm = m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`, nd = daysInMonth(pm);
+  const first = pm + "-01", last = `${pm}-${pad(nd)}`, ps = await getDocs(scol("pumps")), st = {};
+  ps.forEach((d) => {
+    st[d.id] = d.data().status;
+  });
+  const evs = await loadEvents(dayStart(first) - 14 * 864e5, nextDayStart(last));
+  const days = [];
+  for (let d = 1; d <= nd; d++) days.push(`${pm}-${pad(d)}`);
+  const reads = await Promise.all(days.map(loadReadings)), tot = { vol: 0, ms: 0, st: 0 }, pt = {};
+  for (let i = 1; i <= NP; i++) pt[i] = { vol: 0, ms: 0 };
+  let rows = "";
+  days.forEach((day, k) => {
+    const V = volumesFor(day, evs, reads[k].by, st, now);
+    tot.vol += V.vol;
+    tot.ms += V.ms;
+    tot.st += V.stationMs;
+    for (let i = 1; i <= NP; i++) {
+      pt[i].vol += V.per[i].vol;
+      pt[i].ms += V.per[i].ms;
+    }
+    rows += `<tr><td>${day}</td><td>${nfmt(V.vol)}</td><td>${nfmt(V.stationMs / 36e5, 2)}</td><td>${nfmt(V.ms / 36e5, 2)}</td></tr>`;
+  });
+  let prow = "";
+  for (let i = 1; i <= NP; i++) prow += `<tr><td>\u0645\u0636\u062E\u0629 ${i}</td><td>${nfmt(pt[i].ms / 36e5, 2)}</td><td>${nfmt(pt[i].vol)}</td></tr>`;
+  return openHtml("\u062A\u0642\u0631\u064A\u0631 \u0634\u0647\u0631 " + pm, `<div class="hd"><h1>HASSAN HUSSEIN For Contracting &amp; Supply \u2014 \u0645\u062D\u0637\u0629 5</h1><small>\u0627\u0644\u062A\u0642\u0631\u064A\u0631 \u0627\u0644\u0634\u0647\u0631\u064A ${pm} \xB7 \u0635\u062F\u0631 ${fmt(now).slice(0, 16)}</small></div>
+  <div class="k"><div>\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0643\u0645\u064A\u0629<b>${nfmt(tot.vol)} \u0645\xB3</b></div><div>\u0633\u0627\u0639\u0627\u062A \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0645\u062D\u0637\u0629<b>${nfmt(tot.st / 36e5, 1)}</b></div><div>\u0645\u062C\u0645\u0648\u0639 \u0633\u0627\u0639\u0627\u062A \u0627\u0644\u0645\u0636\u062E\u0627\u062A<b>${nfmt(tot.ms / 36e5, 1)}</b></div></div>
+  <h2>\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u064A\u0648\u0645\u064A\u0629</h2><table><tr><th>\u0627\u0644\u064A\u0648\u0645</th><th>\u0627\u0644\u0643\u0645\u064A\u0629 \u0645\xB3</th><th>\u0633\u0627\u0639\u0627\u062A \u0627\u0644\u0645\u062D\u0637\u0629</th><th>\u0645\u062C\u0645\u0648\u0639 \u0633\u0627\u0639\u0627\u062A \u0627\u0644\u0645\u0636\u062E\u0627\u062A</th></tr>${rows}<tr class="tot"><td>\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A</td><td>${nfmt(tot.vol)}</td><td>${nfmt(tot.st / 36e5, 2)}</td><td>${nfmt(tot.ms / 36e5, 2)}</td></tr></table>
+  <h2>\u0625\u062C\u0645\u0627\u0644\u064A \u0643\u0644 \u0645\u0636\u062E\u0629</h2><table><tr><th>\u0627\u0644\u0645\u0636\u062E\u0629</th><th>\u0633\u0627\u0639\u0627\u062A \u0627\u0644\u062A\u0634\u063A\u064A\u0644</th><th>\u0627\u0644\u0643\u0645\u064A\u0629 \u0645\xB3</th></tr>${prow}</table>
+  <p class="ft">\u0627\u0644\u062A\u0642\u0631\u064A\u0631 \u0628\u064A\u0639\u0631\u0636 \u0622\u062E\u0631 \u0634\u0647\u0631 \u0645\u0643\u062A\u0645\u0644. \u0627\u0644\u0634\u0647\u0648\u0631 \u0627\u0644\u0644\u064A \u0642\u0628\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644 \u0644\u0640 Firebase \u0645\u0648\u062C\u0648\u062F\u0629 \u0641\u064A \u0627\u0644\u0623\u0631\u0634\u064A\u0641 \u0627\u0644\u0642\u062F\u064A\u0645 \u0639\u0644\u0649 \u062C\u0648\u062C\u0644 \u062F\u0631\u0627\u064A\u0641.</p>`);
+}
 async function api(q) {
   try {
     const a = q.action;
@@ -351,6 +718,7 @@ async function api(q) {
     await loadMe();
     if (!auth.currentUser) return fail("\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644.", "SESSION");
     if (!ME || ME.status !== "approved") return fail("\u0627\u0644\u062D\u0633\u0627\u0628 \u063A\u064A\u0631 \u0645\u0641\u0639\u0651\u0644.", "SESSION");
+    if (a === "adminReauth") return adminReauth(q);
     switch (a) {
       case "dashboard": {
         const d = await dashboard();
@@ -381,21 +749,21 @@ async function api(q) {
         return { ok: true, shift: await currentShift() };
       }
       case "levelsState":
+        return levelsState();
       case "saveLevels":
-        return SOON("\u0627\u0644\u0645\u0646\u0627\u0633\u064A\u0628 \u0648\u0627\u0644\u062C\u0647\u0648\u062F");
+        return saveLevels(q);
       case "thermState":
+        return thermState();
       case "thermSave":
-      case "thermOcr":
-      case "thermEdit":
+        return thermSave(q);
       case "alarmsList":
-        return SOON("\u0627\u0644\u062D\u0631\u0627\u0631\u0629 \u0648\u0627\u0644\u0627\u0647\u062A\u0632\u0627\u0632\u0627\u062A");
+        return alarmsList();
       case "ocr":
-        return SOON("\u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0639\u062F\u0627\u062F \u0628\u0627\u0644\u0643\u0627\u0645\u064A\u0631\u0627");
-      case "dayReport":
-      case "monthReport":
-      case "driveLinks":
-      case "shiftsList":
-        return SOON("\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631");
+        return ocrCall("ocr", { image: q.image });
+      case "thermOcr":
+        return ocrCall("thermOcr", { screen: q.screen, page: q.page, image: q.image });
+      case "thermEdit":
+        return fail("\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u062D\u0631\u0627\u0631\u0629 \u0645\u0646 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0644\u0633\u0647 \u0645\u0634 \u0645\u062A\u0627\u062D.");
     }
     if (!isAdmin()) return fail("\u0647\u0630\u0647 \u0627\u0644\u0639\u0645\u0644\u064A\u0629 \u0644\u0644\u0645\u0633\u0624\u0648\u0644\u064A\u0646 \u0641\u0642\u0637.");
     switch (a) {
@@ -406,13 +774,21 @@ async function api(q) {
       case "adminMails":
         return adminMails(q);
       case "listLog":
-        return { ok: true, items: [] };
-      case "adminReauth":
+        return listLog();
       case "changePassword":
-        return SOON("\u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631");
+        return changePassword(q);
       case "readingGet":
+        return readingGet(q);
       case "editReading":
-        return SOON("\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0642\u0631\u0627\u0621\u0627\u062A");
+        return editReading(q);
+      case "dayReport":
+        return dayReport();
+      case "monthReport":
+        return monthReport();
+      case "driveLinks":
+        return fail("\u0627\u0644\u0623\u0631\u0634\u064A\u0641 \u0627\u0644\u0642\u062F\u064A\u0645 \u0644\u0633\u0647 \u0639\u0644\u0649 \u062C\u0648\u062C\u0644 \u062F\u0631\u0627\u064A\u0641 \u0632\u064A \u0645\u0627 \u0647\u0648. \u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0627\u0644\u062C\u062F\u064A\u062F\u0629 \u0628\u062A\u062A\u0648\u0644\u0651\u062F \u0645\u0646 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 (\u0625\u0646\u0634\u0627\u0621 \u062A\u0642\u0631\u064A\u0631 \u0627\u0644\u064A\u0648\u0645/\u0627\u0644\u0634\u0647\u0631).");
+      case "shiftsList":
+        return fail("\u063A\u064A\u0631 \u0645\u062A\u0627\u062D.");
     }
     return fail("\u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641\u0629: " + a);
   } catch (e) {

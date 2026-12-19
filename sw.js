@@ -1,10 +1,11 @@
 // الأول الشبكة (عشان التحديثات توصل فوراً)، ولو مفيش نت يفتح من النسخة المخزنة.
-// المسارات هنا مطابقة لشكل المستودع على GitHub (كل الملفات في نفس المستوى، من غير فولدر icons).
-var CACHE = 'fq-shell-v7';
-var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'logo-192.png', 'logo-512.png', 'logo-maskable-512.png'];
+// التطبيق الجديد (app.html وملفاته): لو الشبكة اتأخرت أكتر من 3 ثواني نفتح من النسخة المخزنة فوراً، والتحديث بيتحمّل في الخلفية.
+// باقي الملفات (التطبيق القديم) شغالة زي ما كانت بالظبط.
+var CACHE = 'fq-shell-v8';
+var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'logo-192.png', 'logo-512.png', 'logo-maskable-512.png', 'app.html', 'fb-backend.js', 'firebase-config.js'];
+var FAST = /\/(app\.html|fb-backend\.js|firebase-config\.js)$/;
 
 self.addEventListener('install', function (e) {
-  // نخزّن كل ملف لوحده: لو ملف واحد ناقص ما يوقفش تثبيت النسخة الجديدة كلها
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return Promise.all(SHELL.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () { /* تجاهل */ }); }));
   }).then(function () { return self.skipWaiting(); }));
@@ -16,14 +17,20 @@ self.addEventListener('activate', function (e) {
 });
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
-  // بنتعامل مع ملفات التطبيق بس (نفس الموقع + GET). طلبات السيرفر (Apps Script) وأي موقع تاني ما بتتخزنش أبداً.
   if (req.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(
-    fetch(req, { cache: 'no-cache' }).then(function (res) {
-      if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
-      return res;
-    }).catch(function () { return caches.match(req).then(function (r) { return r || caches.match('index.html'); }); })
-  );
+  var net = fetch(req, { cache: 'no-cache' }).then(function (res) {
+    if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
+    return res;
+  });
+  if (FAST.test(url.pathname)) {
+    e.waitUntil(net.catch(function () { /* تجاهل */ }));
+    e.respondWith(caches.match(req).then(function (hit) {
+      if (!hit) return net;
+      return Promise.race([net.catch(function () { return hit; }), new Promise(function (r) { setTimeout(function () { r(hit); }, 3000); })]);
+    }));
+    return;
+  }
+  e.respondWith(net.catch(function () { return caches.match(req).then(function (r) { return r || caches.match('index.html'); }); }));
 });
 // الضغط على إشعار المواعيد يفتح التطبيق
 self.addEventListener('notificationclick', function (e) {

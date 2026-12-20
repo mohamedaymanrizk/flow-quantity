@@ -8,7 +8,7 @@
 <title>محطة 5</title>
 <meta name="application-name" content="محطة 5">
 <meta name="apple-mobile-web-app-title" content="محطة 5">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest-v2.json">
 <link rel="icon" href="logo-192.png">
 <link rel="apple-touch-icon" href="logo-192.png">
 <link rel="preconnect" href="https://script.google.com">
@@ -617,7 +617,7 @@ function vMaint() {
   if (!L) return '<div class="screen">' + hdr + '<p class="hint">جاري التحميل…</p></div>';
   var SA = { running: 'شغالة', stopped: 'متوقفة', maintenance: 'تحت الصيانة' };
   var cards = L.map(function (x) {
-    var cls = x.red ? 'bad' : x.yellow ? 'warn' : 'ok', txt = x.red ? x.red + ' مستحق' : x.yellow ? x.yellow + ' قريب' : 'سليم';
+    var cls = x.red ? 'bad' : x.yellow ? 'warn' : 'ok', txt = x.red ? x.red + ' مستحق' : x.yellow ? x.yellow + ' قريب' : 'تم';
     return '<button class="pcard" data-act="maintOpen" data-n="' + x.id + '"><div class="row"><b>' + (x.id ? 'مضخة ' + x.id : 'معدات المحطة') + '</b>' + (x.id ? '<span ' + (x.status === 'maintenance' ? 'style="color:var(--warn)"' : x.status === 'running' ? 'class="ok"' : 'class="mut"') + '>' + SA[x.status] + '</span>' : '') + '</div><span class="chip ' + cls + '">' + txt + '</span>' +
       (x.id ? '<small style="display:block;color:var(--tx2);font-size:12px;margin-top:6px">' + x.totalHours + ' ساعة تشغيل</small>' : '') + '</button>';
   }).join('');
@@ -626,7 +626,7 @@ function vMaint() {
 function vMaintPump() {
   var M = S.mp, hdr = top(M.pump ? 'صيانة مضخة ' + M.pump : 'صيانة معدات المحطة', 'toMaint');
   if (!M.st) return '<div class="screen">' + hdr + '<p class="hint">جاري التحميل…</p></div>';
-  var st = M.st, adm = S.me && S.me.role === 'admin', LV = { green: ['ok', 'سليم'], yellow: ['warn', 'اقترب'], red: ['bad', 'مستحق'], gray: ['mut', 'عند الحاجة'] };
+  var st = M.st, adm = S.me && S.me.role === 'admin', LV = { green: ['ok', 'تم'], yellow: ['warn', 'اقترب'], red: ['bad', 'مستحق'], gray: ['mut', 'عند الحاجة'] };
   var info = M.pump ? '<div class="stat"><small>إجمالي ساعات التشغيل المسجّلة</small><b>' + st.totalHours + ' <span>ساعة</span></b></div>' : '';
   if (M.pump && st.status === 'maintenance') info += '<div class="banner">' + ic('alert', 20) + '<span>المضخة تحت الصيانة من ' + fD(st.maintSince) + '.</span></div>';
   var ab = '';
@@ -1388,13 +1388,11 @@ function notify(tag, title, body) {
 }
 function notifTick() {
   if (!notifState().on || !S.me || (S.me.role !== 'admin' && !crewOk())) return;
-  var p = cairoParts(Date.now()), day = p.y + '-' + p.m + '-' + p.d, sh = shiftNowInfo().id;
-  if (p.M < 10) notify('lv|' + sh + '|' + day + '|' + p.H, 'المناسيب والجهود', 'بدأت فترة تسجيل المناسيب والجهود (لحد ' + pad(p.H) + ':30).');
-  if (p.H % 4 === 0 && p.M < 10) notify('sl|' + sh + '|' + day + '|' + p.H, 'قراءات المضخات', 'بدأت فترة تسجيل التصرف. سجّل قراءة كل مضخة شغالة (لحد ' + pad(p.H + 3) + ':30).');
-  if (p.H % 4 === 3 && p.M < 10 && S.dash) {
-    var need = S.dash.pumps.filter(function (x) { return x.status === 'need'; }).map(function (x) { return x.id; });
-    if (need.length) notify('wn|' + sh + '|' + day + '|' + p.H, 'تنبيه: قراءات ناقصة', 'باقي نص ساعة على قفل التسجيل. مضخات بدون قراءة: ' + need.join('، ') + '.');
-  }
+  var p = cairoParts(Date.now()), day = p.y + '-' + p.m + '-' + p.d;
+  if (p.M >= 10) return; /* أول 10 دقايق من كل ساعة بس */
+  notify('lv|' + day + '|' + p.H, 'المناسيب والجهود', 'موعد تحديث المناسيب والجهود (كل ساعة).');
+  if (p.H % 2 === 0) notify('th|' + day + '|' + p.H, 'الحرارة والاهتزازات', 'موعد تسجيل الحرارة والاهتزازات والتيار (كل ساعتين).');
+  if (p.H % 4 === 0) notify('sl|' + day + '|' + p.H, 'قراءات المضخات', 'موعد تسجيل التصرف وفتح المحبس (كل 4 ساعات). سجّل قراءة كل مضخة شغالة.');
 }
 setInterval(notifTick, 30000);
 

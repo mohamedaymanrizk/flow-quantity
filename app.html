@@ -669,10 +669,11 @@ function vPw() {
 }
 
 /* ---------- تسجيل الدخول بجوجل ---------- */
+window.addEventListener('fb-ready', function () { if (S.view === 'login') initGoogle(0); });
 function initGoogle(n) {
   var el = document.getElementById('gbtn');
   if (!el) return;
-  if (CFG.BACKEND === 'firebase') { el.innerHTML = '<button class="btn primary" data-act="fbLogin">الدخول بجوجل</button>'; return; }
+  if (CFG.BACKEND === 'firebase') { el.innerHTML = '<button class="btn primary" data-act="fbLogin">' + (window.FB ? 'الدخول بجوجل' : 'جاري تحميل التطبيق… (أول مرة بتاخد وقت لو النت ضعيف)') + '</button>'; return; }
   if (CFG.SCRIPT_URL === 'DEMO') { el.innerHTML = '<button class="btn" data-act="demoLogin">دخول تجريبي (بدون جوجل)</button>'; return; }
   if (!(window.google && google.accounts && google.accounts.id)) { if (n < 60) setTimeout(function () { initGoogle(n + 1); }, 300); return; }
   google.accounts.id.initialize({ client_id: CFG.CLIENT_ID, callback: onCred, auto_select: false });
@@ -820,7 +821,7 @@ function doPumpEvent(kind, at) {
 /* ---------- الأفعال ---------- */
 function refreshUsers() { return api('listUsers').then(function (r) { if (r.ok) { S.users = r; S.pendingCount = r.pending.length; } return r; }); }
 var actions = {
-  fbLogin: function () { busy(true); var go = function () { window.FB.signIn().then(function (r) { busy(false); if (!r.ok) return setErr(r.error); onCred({ credential: 'fb' }); }); }; if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true }); },
+  fbLogin: function () { busy(true, window.FB ? 'لحظة…' : 'جاري تحميل ملفات التطبيق… ممكن ياخد دقيقة لو النت ضعيف'); var go = function () { busy(true, 'لحظة…'); window.FB.signIn().then(function (r) { busy(false); if (!r.ok) return setErr(r.error); onCred({ credential: 'fb' }); }); }; if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true }); },
   demoLogin: function () {
     syncLoginFields();
     api('login', { idToken: 'demo' }).then(function (res) {

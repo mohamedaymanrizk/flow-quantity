@@ -3,11 +3,12 @@
 // باقي الملفات (التطبيق القديم) شغالة زي ما كانت بالظبط.
 var CACHE = 'fq-shell-v8';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'logo-192.png', 'logo-512.png', 'logo-maskable-512.png', 'app.html', 'fb-backend.js', 'firebase-config.js'];
-var FAST = /\/(app\.html|fb-backend\.js|firebase-config\.js)$/;
+
+var FAST = /(^|\/)(app\.html|fb-backend\.js|firebase-config\.js)$/;
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return Promise.all(SHELL.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () { /* تجاهل */ }); }));
+    return Promise.all(SHELL.map(function (u) { return c.add(new Request(u, FAST.test(u) ? {} : { cache: 'reload' })).catch(function () { /* تجاهل */ }); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {

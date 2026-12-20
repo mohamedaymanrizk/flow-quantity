@@ -108,7 +108,8 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .person .acts{display:flex;gap:8px}
 .logi{padding:13px 0;border-bottom:.5px solid var(--bd);font-size:14px}.logi small{display:block;color:var(--tx2);font-size:12px;margin-top:3px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50}
-.sheet{background:var(--card);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
+.sheet{background:var(--card);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;overscroll-behavior:contain}
+.stk{position:sticky;bottom:-22px;background:var(--card);padding:12px 0 6px;margin-top:10px}
 .sheet .msg{font-size:15px;margin-bottom:18px}
 .busy{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:70;color:#fff;font-size:15px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--pri);color:var(--onpri);padding:10px 18px;border-radius:999px;font-size:14px;z-index:80;display:none}
@@ -656,9 +657,13 @@ function vViewer() {
 }
 function vwLoad() { return api('viewerSummary').then(function (r) { if (r.ok) { S.vw = r; if (S.view === 'viewer') render(); } else if (!S.vw) notice(h(r.error)); }); }
 setInterval(function () { if (S.view === 'viewer' && !document.hidden) vwLoad(); }, 60000);
+function showReport(w, r) {
+  if (w && r.html) { try { w.document.open(); w.document.write(r.html); w.document.close(); return; } catch (e) { /* نكمل بالرابط */ } }
+  if (w) w.location.href = r.url; else window.open(r.url, '_blank');
+}
 function openReport(act, text) {
   if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, text);
-  api(act, {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } if (w) w.location.href = r.url; else window.open(r.url, '_blank'); });
+  api(act, {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } showReport(w, r); });
 }
 function vLog() {
   var it = S.logItems || [];
@@ -1119,10 +1124,10 @@ var actions = {
     var items = []; M.st.sections.forEach(function (s) { s.items.forEach(function (i) { if (M.sel[i.id]) items.push(i); }); });
     var n = cairoParts(Date.now()), dv = n.y + '-' + pad(n.m) + '-' + pad(n.d) + 'T' + pad(n.H) + ':' + pad(n.M);
     var vals = items.filter(function (i) { return i.records === 'value'; }).map(function (i) { return '<label>' + h(i.title) + ' (القيمة المقاسة)</label><input type="text" inputmode="decimal" dir="ltr" style="text-align:right" data-v="' + h(i.id) + '">'; }).join('');
-    var d = modal('<div class="msg"><b>تسجيل تنفيذ ' + items.length + ' بند</b><br><small style="color:var(--tx2)">' + items.slice(0, 4).map(function (i) { return h(i.title); }).join('، ') + (items.length > 4 ? ' …' : '') + '</small></div>' +
+    var d = modal('<div class="msg"><b>تسجيل تنفيذ ' + items.length + ' بند</b></div><div style="max-height:26vh;overflow:auto;border:.5px solid var(--bd);border-radius:12px;padding:8px 12px;margin-bottom:6px;font-size:13px">' + items.map(function (i) { return '<div style="padding:3px 0">• ' + h(i.title) + ' <small style="color:var(--tx2)">(' + h(i.eqName) + ')</small></div>'; }).join('') + '</div>' +
       '<label>تاريخ ووقت التنفيذ (حدده بنفسك)</label><input type="datetime-local" id="mt-at" value="' + dv + '" max="' + dv + '">' + vals +
       '<label>الوصف (إيه اللي اتعمل)</label><input type="text" id="mt-desc"><label>قطع أو زيت مستخدم (اختياري)</label><input type="text" id="mt-parts"><label>ملاحظات (اختياري)</label><input type="text" id="mt-notes">' +
-      '<div class="err" id="mt-err"></div><div class="grid2" style="margin-top:10px"><button class="btn primary" data-m="save">تأكيد التنفيذ</button><button class="btn" data-m="no">إلغاء</button></div>');
+      '<div class="err" id="mt-err"></div><div class="grid2 stk"><button class="btn primary" data-m="save">تأكيد التنفيذ</button><button class="btn" data-m="no">إلغاء</button></div>');
     d.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'no') return d.remove();
       var err = d.querySelector('#mt-err'), m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(d.querySelector('#mt-at').value);
@@ -1171,11 +1176,11 @@ var actions = {
   makeMaintReport: function () { openReport('maintReport', 'جاري إنشاء تقرير الصيانة… ثواني'); },
   makeDayReport: function () {
     if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, 'جاري إنشاء تقرير اليوم… ثواني');
-    api('dayReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } if (w) w.location.href = r.url; else window.open(r.url, '_blank'); });
+    api('dayReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } showReport(w, r); });
   },
   makeReport: function () {
     if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, 'جاري إنشاء التقرير… ثواني');
-    api('monthReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } if (w) w.location.href = r.url; else window.open(r.url, '_blank'); });
+    api('monthReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } showReport(w, r); });
   }
 };
 function syncEdit() {

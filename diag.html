@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص التطبيق</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f4f5f7;color:#1a1d21;margin:0;padding:16px;line-height:1.6}
+@media (prefers-color-scheme:dark){body{background:#12151a;color:#e8eaed}.card{background:#1b2028!important}pre{background:#0d1014!important}}
+h1{font-size:20px;margin:6px 0 14px}.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:.5px solid #8884;font-size:14px}.row:last-child{border:0}
+.ok{color:#16a34a;font-weight:600}.bad{color:#dc2626;font-weight:600}.wait{color:#888}
+button{width:100%;min-height:48px;border-radius:12px;border:0;font-size:16px;font-family:inherit;margin-top:10px;background:#2563eb;color:#fff}
+button.sec{background:#8883;color:inherit}
+pre{background:#eef0f3;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;direction:ltr;text-align:left;margin:8px 0 0}
+small{color:#888}
+</style></head><body>
+<h1>فحص التطبيق والنت</h1>
+<div class="card"><small>الفحص بيشتغل لوحده وبياخد حتى دقيقتين على النت الضعيف. استنى لحد ما كل الصفوف تتحول لـ ✔ أو ✘، وبعدها صوّر الشاشة وابعتهالي.</small></div>
+<div class="card" id="r"></div>
+<div class="card">
+  <b>لو التطبيق واقف:</b>
+  <button id="reset">إعادة ضبط التطبيق (مسح النسخة المخزنة)</button>
+  <button class="sec" id="copy">نسخ التقرير</button>
+  <div id="msg" style="margin-top:10px;font-size:14px"></div>
+</div>
+<pre id="rep"></pre>
+<script>
+var rows = {}, rep = [];
+function row(k, label) { var d = document.createElement('div'); d.className = 'row'; d.innerHTML = '<span>' + label + '</span><span class="wait" id="v-' + k + '">…</span>'; document.getElementById('r').appendChild(d); rows[k] = d; }
+function set(k, ok, txt) { var e = document.getElementById('v-' + k); e.className = ok ? 'ok' : 'bad'; e.textContent = (ok ? '✔ ' : '✘ ') + txt; rep.push(rows[k].firstChild.textContent + ': ' + (ok ? 'OK ' : 'FAIL ') + txt); document.getElementById('rep').textContent = rep.join('\n'); }
+function info(k, txt) { var e = document.getElementById('v-' + k); e.className = ''; e.textContent = txt; rep.push(rows[k].firstChild.textContent + ': ' + txt); document.getElementById('rep').textContent = rep.join('\n'); }
+function timed(url, opts, ms) { var t0 = Date.now(), c = new AbortController(), to = setTimeout(function () { c.abort(); }, ms); opts = opts || {}; opts.signal = c.signal; return fetch(url, opts).then(function (r) { return r.arrayBuffer().then(function (b) { clearTimeout(to); return { ok: r.ok || r.type === 'opaque', ms: Date.now() - t0, size: b.byteLength, status: r.status }; }); }).catch(function (e) { clearTimeout(to); return { ok: false, ms: Date.now() - t0, err: e && e.name === 'AbortError' ? 'انتهت المهلة' : 'محجوب أو مفيش اتصال' }; }); }
+row('net', 'نوع الشبكة'); row('app', 'تحميل app.html من الموقع'); row('fb', 'تحميل fb-backend.js من الموقع');
+row('g1', 'اتصال بقاعدة البيانات (Firestore)'); row('g2', 'اتصال بخدمة الدخول (Auth)'); row('g3', 'صفحة الدخول بجوجل (Firebase)'); row('g4', 'سكريبت جوجل للدخول');
+row('sw', 'النسخة المخزنة على الموبايل');
+var c = navigator.connection || {}; info('net', (navigator.onLine ? 'متصل' : 'غير متصل') + ' · ' + (c.effectiveType || '?') + (c.downlink ? ' · ' + c.downlink + ' Mbps' : '') + (c.rtt ? ' · rtt ' + c.rtt + 'ms' : ''));
+function bust(u) { return u + '?t=' + Date.now(); }
+function speed(r) { return Math.round(r.size / 1024) + ' KB في ' + (r.ms / 1000).toFixed(1) + ' ث'; }
+timed(bust('./app.html'), { cache: 'no-store' }, 90000).then(function (r) { set('app', r.ok, r.ok ? speed(r) : r.err); });
+timed(bust('./fb-backend.js'), { cache: 'no-store' }, 90000).then(function (r) { set('fb', r.ok, r.ok ? speed(r) : r.err); });
+function reach(k, u) { timed(u, { mode: 'no-cors', cache: 'no-store' }, 30000).then(function (r) { set(k, r.ok, r.ok ? (r.ms / 1000).toFixed(1) + ' ث' : r.err); }); }
+reach('g1', 'https://firestore.googleapis.com/'); reach('g2', 'https://identitytoolkit.googleapis.com/'); reach('g3', 'https://hassan-hussein-dc66a.firebaseapp.com/__/auth/handler'); reach('g4', 'https://apis.google.com/js/api.js');
+function swInfo() {
+  var p = [];
+  (navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : Promise.resolve([])).then(function (rs) { p.push(rs.length + ' نسخة شغالة'); return caches.keys(); }).then(function (ks) { info('sw', p[0] + ' · ' + ks.length + ' مخزن (' + ks.join(',') + ')'); }).catch(function () { info('sw', 'غير متاح'); });
+}
+swInfo();
+document.getElementById('reset').onclick = function () {
+  var m = document.getElementById('msg'); m.textContent = 'جاري المسح…';
+  (navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : Promise.resolve())
+    .then(function () { return caches.keys(); }).then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })
+    .then(function () { m.innerHTML = 'تم المسح ✔. اقفل كل صفحات التطبيق المفتوحة، وبعدين افتح <a href="./app.html">app.html</a>. أول فتح هياخد وقت لأنه بيحمّل من الأول.'; swInfo(); })
+    .catch(function () { m.textContent = 'ما قدرتش أمسح. من إعدادات Chrome امسح بيانات الموقع.'; });
+};
+document.getElementById('copy').onclick = function () { var t = rep.join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { document.getElementById('msg').textContent = 'اتنسخ.'; }, function () { document.getElementById('msg').textContent = 'النسخ مش شغال هنا، صوّر الشاشة.'; }); };
+</script></body></html>

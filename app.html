@@ -169,11 +169,32 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 'use strict';
 var CFG = window.APP_CONFIG || {};
 var MIN = 0, MAX = 15;
+// مفاتيح التخزين المحلي للنسخة الجديدة ليها بادئة، عشان ما تتلخبطش مع التطبيق القديم (نفس الموقع).
+var KP = CFG.BACKEND === 'firebase' ? 'v2-' : '';
 var LS = {
-  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
-  del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  get: function (k) { try { return localStorage.getItem(KP + k); } catch (e) { return null; } },
+  set: function (k, v) { try { localStorage.setItem(KP + k, v); } catch (e) { /* ignore */ } },
+  del: function (k) { try { localStorage.removeItem(KP + k); } catch (e) { /* ignore */ } }
 };
+/* سجل تشخيص: لو التطبيق وقف أكتر من 12 ثانية بيظهر في آخر الشاشة */
+var T0 = Date.now(), DBG = [];
+function dbg(m) { DBG.push(((Date.now() - T0) / 1000).toFixed(1) + 'ث ' + m); if (DBG.length > 40) DBG.shift(); var el = document.getElementById('dbgp'); if (el) showDbg(); }
+window.__dbg = dbg;
+function dbgReset() {
+  (navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : Promise.resolve())
+    .then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0; })
+    .then(function () { location.reload(); }, function () { location.reload(); });
+}
+function showDbg() {
+  var el = document.getElementById('dbgp');
+  if (!el) { el = document.createElement('div'); el.id = 'dbgp'; el.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:rgba(10,12,16,.94);color:#fff;font:12px/1.5 monospace;padding:10px;border-radius:12px;max-height:48vh;overflow:auto;direction:ltr;text-align:left'; document.body.appendChild(el); }
+  el.innerHTML = '<div style="direction:rtl;text-align:right;font:13px system-ui">⚠ التطبيق بطيء أو واقف. صوّر الشاشة دي وابعتها</div><button style="margin:6px 0;padding:8px 12px;border-radius:8px;border:0;font:13px system-ui" onclick="dbgReset()">إعادة ضبط وتحميل من جديد</button><pre style="white-space:pre-wrap;margin:0">' + DBG.map(function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }).join('\n') + '</pre>';
+}
+window.addEventListener('error', function (e) { dbg('خطأ: ' + (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')); showDbg(); });
+window.addEventListener('unhandledrejection', function (e) { dbg('وعد مرفوض: ' + ((e.reason && (e.reason.message || e.reason.code)) || e.reason)); showDbg(); });
+window.addEventListener('fb-ready', function () { dbg('ملف fb-backend اتحمّل وجاهز'); });
+dbg('app.html اتحمّل');
+setTimeout(function () { if (document.querySelector('.busy') || S.view === 'boot' || !window.FB) showDbg(); }, 12000);
 var S = { session: LS.get('session'), me: null, dash: null, view: 'boot', pump: 0, pv: null, login: { role: 'operator', name: '', email: '' }, cred: null, users: null, usersTab: 'operators', edit: null, shift: null, lv: null, adminMails: null };
 var app = document.getElementById('app');
 
@@ -238,10 +259,11 @@ function opFor(action, d) {
 }
 var WRITES = { maintDone: 1, pumpMaint: 1, setHoursBase: 1, changePassword: 1, register: 1, adminReauth: 1 };
 function fbCall(b) {
+  dbg('طلب ' + b.action);
   return new Promise(function (res) {
     var done = false, wr = !!(OPS[b.action] || WRITES[b.action]);
     var t = setTimeout(function () { fin({ ok: false, code: 'NET', error: wr ? 'الاتصال ضعيف. ممكن العملية تكون اتحفظت، راجع الشاشة قبل ما تعيدها.' : 'الاتصال ضعيف والرد اتأخر. حاول تاني.' }); }, wr ? 45000 : 25000);
-    function fin(r) { if (done) return; done = true; clearTimeout(t); res(r); }
+    function fin(r) { if (done) return; done = true; clearTimeout(t); dbg('رد ' + b.action + ': ' + (r && r.ok ? 'تمام' : (r && r.error) || 'فشل')); res(r); }
     function go() { window.FB.api(b).then(fin, function () { fin({ ok: false, error: 'لا يوجد اتصال بالإنترنت. العملية لم تُحفظ، حاول لما الاتصال يرجع.', code: 'NET' }); }); }
     if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true });
   });
@@ -821,7 +843,7 @@ function doPumpEvent(kind, at) {
 /* ---------- الأفعال ---------- */
 function refreshUsers() { return api('listUsers').then(function (r) { if (r.ok) { S.users = r; S.pendingCount = r.pending.length; } return r; }); }
 var actions = {
-  fbLogin: function () { busy(true, window.FB ? 'لحظة…' : 'جاري تحميل ملفات التطبيق… ممكن ياخد دقيقة لو النت ضعيف'); var go = function () { busy(true, 'لحظة…'); window.FB.signIn().then(function (r) { busy(false); if (!r.ok) return setErr(r.error); onCred({ credential: 'fb' }); }); }; if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true }); },
+  fbLogin: function () { dbg('ضغط دخول بجوجل، FB=' + !!window.FB); busy(true, window.FB ? 'لحظة…' : 'جاري تحميل ملفات التطبيق… ممكن ياخد دقيقة لو النت ضعيف'); var go = function () { busy(true, 'لحظة…'); window.FB.signIn().then(function (r) { dbg('نتيجة الدخول: ' + (r.ok ? 'تمام' : r.error)); busy(false); if (!r.ok) return setErr(r.error); onCred({ credential: 'fb' }); }); }; if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true }); },
   demoLogin: function () {
     syncLoginFields();
     api('login', { idToken: 'demo' }).then(function (res) {

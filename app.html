@@ -11,8 +11,6 @@
 <link rel="manifest" href="manifest-v2.json">
 <link rel="icon" href="logo-192.png">
 <link rel="apple-touch-icon" href="logo-192.png">
-<link rel="preconnect" href="https://script.google.com">
-<link rel="preconnect" href="https://script.googleusercontent.com">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1c1e21;--tx2:#5f6672;--tx3:#8a919c;--bd:#e1e4e8;--bd2:#c4c9d0;--pri:#1c1e21;--onpri:#fff;--acc:#0f6cbd;--accbg:#e5f0fb;--ok:#1b7f4b;--okbg:#e2f4ea;--warn:#8a5a00;--warnbg:#fdf1d6;--bad:#b3261e;--badbg:#fbe7e5;--neu:#eef0f3}
 @media (prefers-color-scheme:dark){:root{--bg:#121316;--card:#1b1d22;--tx:#ececee;--tx2:#a2a8b3;--tx3:#79808c;--bd:#2c2f36;--bd2:#434852;--pri:#ececee;--onpri:#15171a;--acc:#6fb1f2;--accbg:#173149;--ok:#6fd49b;--okbg:#14301f;--warn:#f0c15b;--warnbg:#3a2d0c;--bad:#ff9a92;--badbg:#411b18;--neu:#262930}}
@@ -34,6 +32,21 @@ button{font:inherit;color:inherit}
 label{display:block;font-size:14px;color:var(--tx2);margin:16px 0 6px}
 input,select{width:100%;height:46px;border-radius:12px;border:.5px solid var(--bd2);background:var(--card);color:var(--tx);padding:0 12px;font:inherit;font-size:16px}
 input:disabled{background:var(--neu);color:var(--tx3)}
+:root{color-scheme:light dark}
+textarea{width:100%;border-radius:12px;border:.5px solid var(--bd2);background:var(--card);color:var(--tx);padding:10px 12px;font:inherit;font-size:16px;resize:vertical}
+textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=date],input[type=datetime-local],input[type=time]{direction:ltr;text-align:right;color-scheme:light dark}
+input[type=date]::-webkit-calendar-picker-indicator,input[type=datetime-local]::-webkit-calendar-picker-indicator{opacity:.75}
+@media (prefers-color-scheme:dark){input[type=date]::-webkit-calendar-picker-indicator,input[type=datetime-local]::-webkit-calendar-picker-indicator{filter:invert(1)}}
+select{color-scheme:light dark}
+option{background:var(--card);color:var(--tx)}
+input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;width:24px;height:24px;min-width:24px;padding:0;margin:0;flex:none;border:1.5px solid var(--bd2);background:var(--card);display:inline-grid;place-content:center;cursor:pointer}
+input[type=checkbox]{border-radius:7px}input[type=radio]{border-radius:50%}
+input[type=checkbox]:checked,input[type=radio]:checked{background:var(--acc);border-color:var(--acc)}
+input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:solid var(--onpri);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+input[type=radio]:checked::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--onpri)}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.opts{display:flex;gap:10px;margin:6px 0 12px}.opt{display:flex;align-items:center;gap:8px;flex:1;border:.5px solid var(--bd2);border-radius:12px;padding:10px;background:var(--card);color:var(--tx);cursor:pointer;margin:0}
 input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--neu);padding:4px;border-radius:12px;margin-bottom:8px}
 .seg button{border:0;background:none;padding:10px 0;border-radius:9px;font-size:14px;color:var(--tx2);cursor:pointer}
@@ -118,14 +131,6 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .wcol{position:relative;z-index:1;height:200px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}
 .wcol::-webkit-scrollbar{display:none}
 .wpad{height:80px}.wit{height:40px;line-height:40px;scroll-snap-align:center}
-.cam{position:fixed;inset:0;background:#000;z-index:90;display:flex;flex-direction:column}
-.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cam .frame{position:absolute;left:5%;right:5%;top:18%;aspect-ratio:1.6/1;border:4px solid #ffd54a;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.5);z-index:2;pointer-events:none}
-.cam .ctl{position:absolute;left:0;right:0;bottom:0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;color:#fff}
-.cam .live{position:absolute;left:6%;right:6%;top:calc(18% + 56.25vw + 16px);z-index:3;text-align:center;color:#fff;font-size:14px;opacity:.9;direction:rtl}
-.cam .tip{position:absolute;left:0;right:0;top:11%;z-index:3;text-align:center;color:#fff;font-size:15px}
-.cam .shot{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25)}
-.cam .cb{background:none;border:0;color:#fff;font-size:15px;padding:10px;min-width:64px}
 
 .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 4px}
 .chips button{height:44px;border-radius:12px;border:.5px solid var(--bd2);background:var(--card);cursor:pointer;font-size:16px;font-weight:600}
@@ -134,8 +139,6 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .fnote{font-size:12.5px;color:var(--tx2);margin-top:4px}
 .mbox{border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0;background:var(--neu);color:var(--tx2)}
 .mbox.bad{background:rgba(220,60,60,.12);color:var(--bad)}.mbox.good{background:var(--accbg);color:var(--acc)}
-.cd{position:fixed;inset:0;z-index:60;background:rgba(10,20,40,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
-.cd b{font-size:84px;font-weight:700;line-height:1}.cd p{margin:0;font-size:16px;max-width:320px;line-height:1.6}.cd small{opacity:.75;font-size:13px;max-width:300px}
 .lvimg{width:100%;border-radius:12px;border:.5px solid var(--bd);margin:8px 0}
 .crewbar{background:var(--neu);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .connline{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--tx2);margin-bottom:10px}
@@ -153,7 +156,7 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 .chip.bad{background:var(--badbg);color:var(--bad)}
 .mi{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:.5px solid var(--bd);margin:0;color:var(--tx);cursor:pointer}
-.mi input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px}
+.mi input[type=checkbox]{margin-top:2px}
 .mi .mt{flex:1;font-size:14px}.mi .mt small{display:block;color:var(--tx2);font-size:12px;margin-top:3px}
 .msec{font-size:13px;font-weight:600;color:var(--tx2);margin:18px 0 4px}
 .person .acts{flex-wrap:wrap}
@@ -204,7 +207,6 @@ function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 var IC = {
   back: '<path d="M5 12h14M13 6l6 6-6 6"/>', chev: '<path d="M15 6l-6 6 6 6"/>',
-  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   alert: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17v.5"/>',
   drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
   hour: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
@@ -232,6 +234,60 @@ var busyEl = null;
 function busy(on, text) {
   if (on && !busyEl) { busyEl = document.createElement('div'); busyEl.className = 'busy'; busyEl.textContent = text || 'لحظة…'; document.body.appendChild(busyEl); }
   if (!on && busyEl) { busyEl.remove(); busyEl = null; }
+}
+/* الساعة 60 دقيقة: عرض المدة بصيغة ساعة:دقيقة (00 إلى 59)، والحسابات الداخلية بالعشري */
+function hm(hours) { var m = Math.max(0, Math.round((Number(hours) || 0) * 60)); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+function parseHM(t) {
+  t = normNum(String(t || '')); var m = /^(\d+):(\d{1,2})$/.exec(t); if (m) return Number(m[2]) > 59 ? NaN : Number(m[1]) + Number(m[2]) / 60;
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+function dtLocal(ms) { var q = cairoParts(ms); return q.y + '-' + pad(q.m) + '-' + pad(q.d) + 'T' + pad(q.H) + ':' + pad(q.M); }
+function dtParse(v) { var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v || ''); return m ? cairoToMs(+m[1], +m[2], +m[3], +m[4], +m[5]) : NaN; }
+function maintCard(since, reason, by) {
+  return '<div class="mbox bad" style="margin-top:12px"><b>المضخة تحت الصيانة</b><br>تاريخ الدخول: <b>' + fD(since) + ' ' + fT(since) + '</b><br>السبب: ' + h(reason || 'غير مسجّل') + (by ? '<br><small>سجّلها: ' + h(by) + '</small>' : '') +
+    '<br>مدة البقاء في الصيانة: <b>' + hm((Date.now() - since) / 3600000) + '</b> ساعة:دقيقة<br>الحالة الحالية: تحت الصيانة (لا يمكن تشغيلها)</div>';
+}
+function maintEntryForm(no) {
+  var now = Date.now(), d = modal('<div class="msg"><b>تحويل مضخة ' + no + ' لتحت الصيانة</b></div><label>رقم المضخة</label><input type="text" value="مضخة ' + no + '" disabled>' +
+    '<label for="me-at">تاريخ ووقت دخول الصيانة</label><input id="me-at" type="datetime-local" max="' + dtLocal(now) + '" value="' + dtLocal(now) + '">' +
+    '<label for="me-reason">سبب الصيانة</label><textarea id="me-reason" rows="3" maxlength="300" placeholder="اكتب سبب دخول المضخة الصيانة"></textarea><div class="err" id="me-err" style="text-align:right"></div>' +
+    '<div class="grid2 stk"><button class="btn primary" data-m="yes">حفظ</button><button class="btn" data-m="no">إلغاء</button></div>');
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'no') return d.remove();
+    var at = dtParse(d.querySelector('#me-at').value), reason = d.querySelector('#me-reason').value.trim(), err = d.querySelector('#me-err');
+    if (!isFinite(at)) { err.textContent = 'تاريخ دخول الصيانة مطلوب.'; return; }
+    if (at > Date.now() + 60000) { err.textContent = 'التاريخ لا يمكن أن يكون في المستقبل.'; return; }
+    if (!reason) { err.textContent = 'سبب الصيانة مطلوب.'; return; }
+    if (S.fly) return; progress(true);
+    api('pumpMaint', { pump: no, on: true, entryAt: at, reason: reason }).then(function (r) {
+      progress(false); if (!r.ok) { err.textContent = r.error; return; }
+      d.remove(); S.dash = r; toast('المضخة تحت الصيانة'); if (S.view === 'maintPump') mtLoad(true); else render();
+    });
+  });
+}
+function maintExitForm(no, p) {
+  var now = Date.now(), d = modal('<div class="msg"><b>إنهاء صيانة مضخة ' + no + '</b></div>' + maintCard(p.maintSince, p.maintReason, p.maintBy) +
+    '<label for="mx-at">تاريخ ووقت الخروج من الصيانة</label><input id="mx-at" type="datetime-local" max="' + dtLocal(now) + '" value="' + dtLocal(now) + '">' +
+    '<label>حالة المضخة بعد الخروج</label><div class="opts"><label class="opt"><input type="radio" name="mx-after" value="ready" checked><span>جاهزة للتشغيل</span></label><label class="opt"><input type="radio" name="mx-after" value="running"><span>تشغيل فوراً</span></label></div>' +
+    '<label for="mx-note">ملاحظات (اختياري)</label><textarea id="mx-note" rows="2" maxlength="200"></textarea><div class="err" id="mx-err" style="text-align:right"></div>' +
+    '<div class="grid2 stk"><button class="btn primary" data-m="yes">إنهاء الصيانة</button><button class="btn" data-m="no">إلغاء</button></div>');
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'no') return d.remove();
+    var at = dtParse(d.querySelector('#mx-at').value), err = d.querySelector('#mx-err'), after = d.querySelector('input[name="mx-after"]:checked').value;
+    if (!isFinite(at)) { err.textContent = 'تاريخ الخروج مطلوب.'; return; }
+    if (at > Date.now() + 60000) { err.textContent = 'التاريخ لا يمكن أن يكون في المستقبل.'; return; }
+    if (at < p.maintSince) { err.textContent = 'تاريخ الخروج لازم يكون بعد تاريخ الدخول.'; return; }
+    if (S.fly) return; progress(true);
+    api('pumpMaint', { pump: no, on: false, exitAt: at, after: after, notes: d.querySelector('#mx-note').value }).then(function (r) {
+      if (!r.ok) { progress(false); err.textContent = r.error; return; }
+      d.remove(); S.dash = r;
+      if (after !== 'running') { progress(false); toast('انتهت الصيانة، المضخة جاهزة'); if (S.view === 'maintPump') mtLoad(true); else render(); return; }
+      api('pumpStart', { pump: no }).then(function (r2) {
+        progress(false); if (r2.ok) { S.dash = r2; toast('انتهت الصيانة وبدأ التشغيل'); } else notice('انتهت الصيانة، لكن تعذّر التشغيل: ' + h(r2.error));
+        if (S.view === 'maintPump') mtLoad(true); else render();
+      });
+    });
+  });
 }
 function modal(inner) { var d = document.createElement('div'); d.className = 'ov'; d.innerHTML = '<div class="sheet">' + inner + '</div>'; document.body.appendChild(d); return d; }
 function ask(html, ok, no, danger) {
@@ -366,7 +422,7 @@ function demo(q) {
   if (a === 'saveLevels') { return { ok: false, error: 'النسخة التجريبية: تسجيل المناسيب والجهود بيشتغل في النسخة الحقيقية.' }; }
   if (a === 'adminMails') return { ok: true, emails: ['demo@example.com'] };
   if (a === 'thermState') return { ok: true, now: now, open: false, label: '', endsAt: 0, nextLabel: '--:--', period: -1, pumps: [], shift: demoShift() || shiftNowInfo(), screens: { x105: [], x110: [] } };
-  if (a === 'thermSave' || a === 'thermOcr' || a === 'alarmsList') return { ok: false, error: 'النسخة التجريبية: القسم ده بيشتغل في النسخة الحقيقية.' };
+  if (a === 'thermSave' || a === 'alarmsList') return { ok: false, error: 'النسخة التجريبية: القسم ده بيشتغل في النسخة الحقيقية.' };
   if (u.role !== 'admin') return { ok: false, error: 'هذه العملية للمسؤولين فقط.' };
   if (a === 'listUsers' || a === 'userAction') return users();
   if (a === 'listLog') return { ok: true, items: D.log };
@@ -459,7 +515,7 @@ function top(title, back) {
   return '<div class="top">' + (back ? '<button class="iconbtn" data-act="' + back + '" aria-label="رجوع">' + ic('back') + '</button>' : '') + '<h1>' + title + '</h1></div>';
 }
 function render() {
-  var v = S.view, f = { boot: vBoot, offline: vOffline, login: vLogin, pending: vPending, rejected: vRejected, deleted: vDeleted, reauth: vReauth, pumps: vPumps, pump: vPump, therm: vTherm, thermPump: vThermPump, alarms: vAlarms, hub: vHub, shift: vShift, levels: vLevels, admin: vAdmin, requests: vRequests, users: vUsers, maint: vMaint, maintPump: vMaintPump, viewer: vViewer, log: vLog, edit: vEdit, pw: vPw }[v];
+  var v = S.view, f = { boot: vBoot, offline: vOffline, login: vLogin, pending: vPending, rejected: vRejected, deleted: vDeleted, reauth: vReauth, pumps: vPumps, pump: vPump, therm: vTherm, thermPump: vThermPump, alarms: vAlarms, hub: vHub, shift: vShift, levels: vLevels, admin: vAdmin, requests: vRequests, users: vUsers, maint: vMaint, maintPump: vMaintPump, viewer: vViewer, dailyRep: vDailyRep, log: vLog, edit: vEdit, pw: vPw }[v];
   app.innerHTML = f ? f() : '';
   if (v === 'login') initGoogle(0);
   if (v === 'pump') bindHold();
@@ -476,7 +532,7 @@ function brand() { return (CFG.SCRIPT_URL === 'DEMO' ? '<div class="banner" styl
 function vLogin() {
   var L = S.login, adm = L.role === 'admin';
   return '<div class="screen"><div class="card" style="flex:1;display:flex;flex-direction:column">' + brand() +
-    '<div class="seg"><button class="' + (adm ? '' : 'on') + '" data-act="role" data-v="operator">مشغل</button><button class="' + (adm ? 'on' : '') + '" data-act="role" data-v="admin">مسؤول</button></div>' +
+    '<div class="seg"><button class="' + (L.role === 'operator' ? 'on' : '') + '" data-act="role" data-v="operator">مشغل</button><button class="' + (adm ? 'on' : '') + '" data-act="role" data-v="admin">مسؤول</button><button class="' + (L.role === 'viewer' ? 'on' : '') + '" data-act="role" data-v="viewer">إداري</button></div>' + (adm ? '' : '<p class="hint" style="margin:0 0 6px">نوع الحساب الفعلي بيتحدد لما المسؤول يوافق على طلبك.</p>') +
     '<label for="f-name">الاسم الثنائي</label><input id="f-name" type="text" autocomplete="name" value="' + h(L.name) + '">' +
     '<div id="gbtn" class="gbtn"></div>' + (L.email ? '<div class="emailchip">' + h(L.email) + '</div>' : '') +
     (adm ? '<label for="f-pw">كلمة سر المسؤولين</label><input id="f-pw" type="password" autocomplete="current-password">' : '') +
@@ -519,7 +575,7 @@ function flowMsg(s) {
   if (n < MIN) return { ok: false, bad: true, html: 'القيمة أقل من الحد المسموح: 0.0 إلى 15.0 م³/ث' };
   return { ok: true, html: 'تأكد من القيمة' };
 }
-function newPv() { return { value: '', valve: '', captured: false }; }
+function newPv() { return { value: '', valve: '' }; }
 function valveMsg(s) {
   s = normNum(s);
   if (!s) return { ok: false, html: '' };
@@ -532,19 +588,18 @@ function vPump() {
   var p = S.dash.pumps[S.pump - 1], run = p.running, pv = S.pv, m = flowMsg(pv.value), vm = valveMsg(pv.valve);
   var startBox = run ? tbox('وقت التشغيل', 'green', fT(p.startAt), fD(p.startAt), 'data-hold="start" data-act="tapStart"') : tbox('وقت التشغيل', 'idle', '--:--', 'اضغط للتشغيل', 'data-hold="start" data-act="tapStart"');
   var stopBox = run ? tbox('وقت الفصل', 'live', 'حتى الآن', 'اضغط للفصل', 'data-hold="stop" data-act="tapStop"') : (p.stopAt ? tbox('وقت الفصل', 'red', fT(p.stopAt), fD(p.stopAt), 'data-hold="stop" data-act="tapStop"') : tbox('وقت الفصل', 'idle', '--:--', '', 'data-hold="stop" data-act="tapStop"'));
-  var canSave = pv.captured && m.ok && vm.ok;
+  var canSave = run && m.ok && vm.ok;
   return '<div class="screen"><div class="card" style="flex:1;display:flex;flex-direction:column">' +
     '<div class="top"><button class="iconbtn" data-act="toPumps" aria-label="رجوع">' + ic('back') + '</button><h1>مضخة ' + S.pump + '</h1><span class="chip ' + (p.pending ? 'mut' : run ? 'ok' : 'mut') + '">' + (p.pending ? 'جاري التأكيد…' : run ? 'شغالة' : p.maintenance ? 'تحت الصيانة' : 'متوقفة') + '</span></div>' +
     '<div class="grid2" style="margin-bottom:22px">' + startBox + stopBox + '</div>' +
-    '<button class="btn" style="min-height:52px" data-act="shoot">' + ic('camera') + 'تصوير العداد</button>' +
-    (!run ? '<div class="banner">' + ic('alert', 20) + '<span>' + (p.maintenance ? 'المضخة تحت الصيانة. لا يمكن تشغيلها قبل ما المسؤول ينهي الصيانة.' : 'المضخة واقفة، مفيش تدفق. لا يمكن تسجيل قراءة.') + '</span></div>' : '') +
+        (p.maintenance ? maintCard(p.maintSince, p.maintReason, p.maintBy) : !run ? '<div class="banner">' + ic('alert', 20) + '<span>المضخة واقفة، مفيش تدفق. لا يمكن تسجيل قراءة.</span></div>' : '') +
     '<label for="f-val">معدل التدفق (م³/ث)</label>' +
-    '<input id="f-val" type="text" inputmode="decimal" autocomplete="off" dir="ltr" style="text-align:right" ' + (pv.captured ? '' : 'disabled placeholder="صوّر العداد أولاً"') + ' value="' + h(pv.value) + '">' +
-    '<div class="fmsg' + (m.bad ? ' bad' : '') + '" id="fmsg">' + (pv.captured ? fmsgHtml(m) : '') + '</div>' + (pv.ocrMs ? '<small style="color:var(--tx2);font-size:12px">اتقرا من الصورة في ' + (pv.ocrMs / 1000).toFixed(1) + ' ث، راجعه مع شاشة العداد قبل الحفظ</small>' : '') +
+    '<input id="f-val" type="text" inputmode="decimal" autocomplete="off" dir="ltr" style="text-align:right" ' + ' value="' + h(pv.value) + '">' +
+    '<div class="fmsg' + (m.bad ? ' bad' : '') + '" id="fmsg">' + fmsgHtml(m) + '</div>' +
     '<label for="f-valve">نسبة فتح المحبس (%)</label>' +
-    '<input id="f-valve" type="text" inputmode="decimal" autocomplete="off" dir="ltr" style="text-align:right" ' + (pv.captured ? '' : 'disabled placeholder="بعد التصوير"') + ' value="' + h(pv.valve) + '">' +
-    '<div class="fmsg' + (vm.bad ? ' bad' : '') + '" id="vmsg">' + (pv.captured ? fmsgHtml(vm) : '') + '</div>' +
-    (S.me && S.me.role === 'admin' && !run ? '<button class="btn" style="margin-top:14px" data-act="pumpMaintToggle">' + (p.maintenance ? 'إنهاء الصيانة' : 'تحويل لتحت الصيانة') + '</button>' : '') +
+    '<input id="f-valve" type="text" inputmode="decimal" autocomplete="off" dir="ltr" style="text-align:right" ' + ' value="' + h(pv.valve) + '">' +
+    '<div class="fmsg' + (vm.bad ? ' bad' : '') + '" id="vmsg">' + fmsgHtml(vm) + '</div>' +
+    (S.me && S.me.role === 'admin' && !run ? '<button class="btn" style="margin-top:14px" data-act="pumpMaintToggle">' + (p.maintenance ? 'إنهاء الصيانة' : 'تحويل لتحت الصيانة') + '</button>' : '') + '<button class="btn sm" style="margin-top:10px" data-act="maintWinHist" data-n="' + S.pump + '">سجل الصيانة</button>' +
     '<div class="sp"></div><button class="btn ' + (canSave ? 'primary' : 'off') + '" id="savebtn" data-act="savePump" style="margin-top:22px">حفظ</button></div></div>';
 }
 
@@ -566,7 +621,7 @@ function vAdmin() {
     tile('edit', 'تعديل قراءة', 'toEdit') + tile('hist', 'سجل التعديلات', 'toLog') +
     tile('hist', 'الصيانة الميكانيكية', 'toMaint', '', 'الخطة والتنفيذ') + tile('pdf', 'تقرير الصيانة', 'makeMaintReport', '', 'PDF - ورق A4') +
     tile('pdf', 'تقرير الشهر', 'makeReport', '', 'PDF - ورق A4') + tile('pdf', 'تقرير الأسبوع', 'makeWeekReport', '', 'PDF - ورق A4') +
-    tile('pdf', 'تقرير اليوم', 'makeDayReport', '', 'PDF - ورق A4') + tile('key', 'تغيير كلمة سر المسؤولين', 'toPw') +
+    tile('pdf', 'التقارير اليومية', 'toDaily', '', 'حرارة واهتزازات / فلو وساعات تشغيل') + tile('key', 'تغيير كلمة سر المسؤولين', 'toPw') +
     tile('gauge', 'شاشة المضخات', 'toHub', '', 'التصرف والساعات / المناسيب والجهود', 'wide') +
     '</div><button class="btn" style="margin-top:16px" data-act="logout">تسجيل خروج</button></div>';
 }
@@ -588,7 +643,7 @@ function personRow(u, acts) { return '<div class="person"><b>' + h(u.name) + '</
 function vRequests() {
   var l = (S.users && S.users.pending) || [];
   return '<div class="screen">' + top('طلبات الانضمام', 'toAdmin') + (S.listLoading && !(S.users && S.users.pending) ? '<p class="hint">جاري التحميل…</p>' : l.length ? l.map(function (u) {
-    return personRow(u, '<button class="btn primary sm" data-act="userOp" data-op="approve" data-e="' + h(u.email) + '">قبول كمشغل</button><button class="btn sm" data-act="userOp" data-op="approve" data-role="viewer" data-e="' + h(u.email) + '">قبول كإداري</button><button class="btn sm" data-act="userOp" data-op="reject" data-e="' + h(u.email) + '">رفض</button>');
+    return personRow({ name: u.name + (u.want === 'viewer' ? ' (طلب: إداري)' : ' (طلب: مشغل)'), email: u.email }, '<button class="btn primary sm" data-act="userOp" data-op="approve" data-e="' + h(u.email) + '">قبول كمشغل</button><button class="btn sm" data-act="userOp" data-op="approve" data-role="viewer" data-e="' + h(u.email) + '">قبول كإداري</button><button class="btn sm" data-act="userOp" data-op="reject" data-e="' + h(u.email) + '">رفض</button>');
   }).join('') : '<p class="hint">لا توجد طلبات.</p>') + '</div>';
 }
 function vUsers() {
@@ -606,8 +661,8 @@ function mtInfo(i) {
   if (i.period === 'asNeeded') return 'عند الحاجة · ' + (i.lastDoneAt ? 'آخر تنفيذ ' + fD(i.lastDoneAt) : 'لم يُسجّل');
   var last = i.lastDoneAt ? 'آخر تنفيذ ' + fD(i.lastDoneAt) : 'لم يُسجّل بعد';
   if (i.kind === 'hours') {
-    var r = i.remainingHours, rt = r <= 0 ? 'متأخر ' + Math.round(-r) + ' ساعة' : 'باقي ' + Math.round(r) + ' ساعة';
-    return last + ' · ' + (i.lastDoneAt ? 'تشغيل منذ آخر تنفيذ ' : 'إجمالي التشغيل ') + Math.round(i.sinceHours) + ' ساعة · ' + rt;
+    var r = i.remainingHours, rt = r <= 0 ? 'متأخر ' + hm(-r) + ' ساعة' : 'باقي ' + (i.remainingHM || hm(r)) + ' ساعة';
+    return last + ' · ' + (i.lastDoneAt ? 'تشغيل منذ آخر تنفيذ ' : 'إجمالي التشغيل ') + (i.sinceHM || hm(i.sinceHours)) + ' ساعة · ' + rt;
   }
   var d = Math.round(i.remainingMs / 86400000);
   return last + ' · ' + (d < 0 ? 'متأخر ' + (-d) + ' يوم' : d === 0 ? 'مستحق اليوم' : 'باقي ' + d + ' يوم');
@@ -619,7 +674,7 @@ function vMaint() {
   var cards = L.map(function (x) {
     var cls = x.red ? 'bad' : x.yellow ? 'warn' : 'ok', txt = x.red ? x.red + ' مستحق' : x.yellow ? x.yellow + ' قريب' : 'تم';
     return '<button class="pcard" data-act="maintOpen" data-n="' + x.id + '"><div class="row"><b>' + (x.id ? 'مضخة ' + x.id : 'معدات المحطة') + '</b>' + (x.id ? '<span ' + (x.status === 'maintenance' ? 'style="color:var(--warn)"' : x.status === 'running' ? 'class="ok"' : 'class="mut"') + '>' + SA[x.status] + '</span>' : '') + '</div><span class="chip ' + cls + '">' + txt + '</span>' +
-      (x.id ? '<small style="display:block;color:var(--tx2);font-size:12px;margin-top:6px">' + x.totalHours + ' ساعة تشغيل</small>' : '') + '</button>';
+      (x.id ? '<small style="display:block;color:var(--tx2);font-size:12px;margin-top:6px">' + (x.totalHM || hm(x.totalHours)) + ' ساعة تشغيل</small>' : '') + '</button>';
   }).join('');
   return '<div class="screen">' + hdr + '<div class="grid2">' + cards + '</div><p class="hint">اضغط على المضخة لفتح خطة صيانتها. الحالة محسوبة من ساعات التشغيل المسجّلة.</p></div>';
 }
@@ -627,10 +682,10 @@ function vMaintPump() {
   var M = S.mp, hdr = top(M.pump ? 'صيانة مضخة ' + M.pump : 'صيانة معدات المحطة', 'toMaint');
   if (!M.st) return '<div class="screen">' + hdr + '<p class="hint">جاري التحميل…</p></div>';
   var st = M.st, adm = S.me && S.me.role === 'admin', LV = { green: ['ok', 'تم'], yellow: ['warn', 'اقترب'], red: ['bad', 'مستحق'], gray: ['mut', 'عند الحاجة'] };
-  var info = M.pump ? '<div class="stat"><small>إجمالي ساعات التشغيل المسجّلة</small><b>' + st.totalHours + ' <span>ساعة</span></b></div>' : '';
-  if (M.pump && st.status === 'maintenance') info += '<div class="banner">' + ic('alert', 20) + '<span>المضخة تحت الصيانة من ' + fD(st.maintSince) + '.</span></div>';
+  var info = M.pump ? '<div class="stat"><small>إجمالي ساعات التشغيل المسجّلة</small><b>' + (st.totalHM || hm(st.totalHours)) + ' <span>ساعة:دقيقة</span></b></div>' : '';
+  if (M.pump && st.status === 'maintenance') info += maintCard(st.maintSince, st.maintReason, '');
   var ab = '';
-  if (adm && M.pump) ab = '<div class="grid2" style="margin:10px 0 0"><button class="btn sm" data-act="mtBase">الرصيد الافتتاحي (' + st.baseHours + ' س)</button>' +
+  if (adm && M.pump) ab = '<div class="grid2" style="margin:10px 0 0"><button class="btn sm" data-act="mtBase">الرصيد الافتتاحي (' + (st.baseHM || hm(st.baseHours)) + ' س)</button>' +
     (st.status === 'running' ? '<button class="btn sm off" data-act="mtNeedStop">تحت الصيانة</button>' : '<button class="btn sm" data-act="pumpMaintToggle">' + (st.status === 'maintenance' ? 'إنهاء الصيانة' : 'تحويل لتحت الصيانة') + '</button>') + '</div>';
   var secs = st.sections.map(function (s) {
     return '<div style="display:flex;justify-content:space-between;align-items:center"><p class="msec">' + h(s.label) + '</p><button class="btn sm" style="min-height:30px;font-size:12px;margin-top:14px" data-act="mtAll" data-p="' + s.period + '">تحديد الكل</button></div>' + s.items.map(function (i) {
@@ -639,7 +694,7 @@ function vMaintPump() {
     }).join('');
   }).join('');
   var n = Object.keys(M.sel).filter(function (k) { return M.sel[k]; }).length;
-  return '<div class="screen">' + hdr + info + ab + secs + '<button class="btn primary" style="margin-top:20px" data-act="mtRecord">تسجيل تنفيذ المحدد (<span id="mtcnt">' + n + '</span>)</button><button class="btn" style="margin-top:10px" data-act="mtHistory">سجل الصيانة</button></div>';
+  return '<div class="screen">' + hdr + info + ab + secs + '<button class="btn primary" style="margin-top:20px" data-act="mtRecord">تسجيل تنفيذ المحدد (<span id="mtcnt">' + n + '</span>)</button><button class="btn" style="margin-top:10px" data-act="mtHistory">سجل الصيانة</button>' + (M.pump ? '<button class="btn" style="margin-top:10px" data-act="maintWinHist" data-n="' + M.pump + '">سجل دخول وخروج الصيانة</button>' : '') + '</div>';
 }
 function mtLoad(force) {
   var M = S.mp; if (!M) return Promise.resolve();
@@ -652,7 +707,7 @@ function vViewer() {
   function cnt(label, v, c) { return '<div class="stat" style="text-align:center;margin:0"><small>' + label + '</small><b style="' + (c ? 'color:' + c : '') + '">' + v + '</b></div>'; }
   return '<div class="screen">' + top_ + '<p class="hint" style="margin:0 0 8px">أهلاً ' + h(me.name) + '</p>' + connLine() + lv('منسوب السحب', V.suction) + lv('منسوب الطرد', V.discharge) +
     '<p class="hint" style="margin:0 0 14px">' + (V.levelsAt ? 'آخر تسجيل مناسيب: ' + fD(V.levelsAt) + ' ' + fT(V.levelsAt) : 'لم تُسجّل مناسيب بعد') + '</p>' +
-    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + cnt('شغالة', V.running, 'var(--ok)') + cnt('متوقفة', V.stopped) + cnt('تحت الصيانة', V.maintenance, 'var(--warn)') + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + cnt('شغالة', V.running, 'var(--ok)') + cnt('جاهزة للتشغيل', V.ready) + cnt('تحت الصيانة', V.maintenance, 'var(--warn)') + '</div><p class="hint" style="margin:8px 0 0">إجمالي مضخات المحطة: ' + (V.total || 11) + ' (شغالة + جاهزة + تحت الصيانة).</p>' +
     '<p class="hint">آخر تحديث للبيانات: ' + (V.updatedAt ? fT(V.updatedAt) : '--') + '</p><div class="sp"></div><button class="btn" data-act="vwRefresh">تحديث</button><button class="btn sm" style="align-self:center;margin-top:14px" data-act="logout">تسجيل خروج</button></div>';
 }
 function vwLoad() { return api('viewerSummary').then(function (r) { if (r.ok) { S.vw = r; if (S.view === 'viewer') render(); } else if (!S.vw) notice(h(r.error)); }); }
@@ -661,9 +716,18 @@ function showReport(w, r) {
   if (w && r.html) { try { w.document.open(); w.document.write(r.html); w.document.close(); return; } catch (e) { /* نكمل بالرابط */ } }
   if (w) w.location.href = r.url; else window.open(r.url, '_blank');
 }
-function openReport(act, text) {
+function openReport(act, text, data) {
   if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, text);
-  api(act, {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } showReport(w, r); });
+  api(act, data || {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } showReport(w, r); });
+}
+function vDailyRep() {
+  var D = S.dr || { type: '', day: dayKeyNow() }, hdr = '<div class="top"><button class="iconbtn" data-act="drBack" aria-label="رجوع">' + ic('back') + '</button><h1>التقارير اليومية</h1></div>';
+  if (!D.type) return '<div class="screen">' + hdr + '<p class="hint" style="margin:0 0 12px">اختار نوع التقرير:</p><div class="grid">' +
+    '<button class="tile" data-act="drType" data-t="therm"><span class="ico">' + ic('alert', 24) + '</span><span class="t">تقرير درجات الحرارة والاهتزازات<small>كل القراءات وتوقيتها</small></span></button>' +
+    '<button class="tile" data-act="drType" data-t="flow"><span class="ico">' + ic('gauge', 24) + '</span><span class="t">تقرير الفلو وساعات التشغيل<small>التدفق والمحبس والساعات والكمية</small></span></button></div></div>';
+  return '<div class="screen">' + hdr + '<div class="mbox good"><b>' + (D.type === 'flow' ? 'تقرير الفلو وساعات التشغيل' : 'تقرير درجات الحرارة والاهتزازات') + '</b></div>' +
+    '<label for="dr-day">تاريخ التقرير</label><input id="dr-day" type="date" max="' + dayKeyNow() + '" value="' + h(D.day) + '">' +
+    '<p class="hint">هيظهر التقرير للمعاينة، ومنه تنزل PDF أو Excel (CSV).</p><div class="sp"></div><button class="btn primary" data-act="drOpen">معاينة التقرير</button></div>';
 }
 function vLog() {
   var it = S.logItems || [];
@@ -724,68 +788,6 @@ function syncLoginFields() {
   var n = document.getElementById('f-name'); if (n) S.login.name = n.value;
 }
 function setErr(t) { var e = document.getElementById('err'); if (e) e.textContent = t || ''; }
-
-/* ---------- الكاميرا وقراءة الرقم (على الموبايل، والصورة لا تُحفظ) ---------- */
-// القراءة الأساسية بالذكاء الاصطناعي (Gemini عبر السيرفر). مفيش OCR محلي: لو فشل نطلب إعادة التصوير أو الإدخال اليدوي.
-var OCR_W = Number(CFG.OCR_WIDTH) || 720;       // عرض الصورة المرسلة بالبكسل بعد القص (قابل للتغيير من config.js: OCR_WIDTH)
-var OCR_Q = 0.85;                               // جودة JPEG
-function toJpeg(src, sx, sy, sw, sh) {
-  var sc = Math.min(1, OCR_W / sw), c = document.createElement('canvas');
-  c.width = Math.max(10, Math.round(sw * sc)); c.height = Math.max(10, Math.round(sh * sc));
-  c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  var u = c.toDataURL('image/jpeg', OCR_Q); c.width = c.height = 0; return u;
-}
-// تحقق من الرقم قبل قبوله: رقم عشري فيه نقطة، ضمن 0 إلى 15
-function strictFlow(text) {
-  var t = String(text || '').replace(/,/g, '.').replace(/\s/g, '');
-  if (!/^\d{1,2}\.\d{1,3}$/.test(t)) return '';
-  var v = parseFloat(t); return (v >= MIN && v <= MAX) ? t : '';
-}
-function takePhoto() {
-  return new Promise(function (resolve) {
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return resolve(fileFallback());
-    // الفلاش مقفول دايماً. لو الجهاز بيدعم الإضاءة بيظهر زرار اختياري يشغلها المشغل بنفسه.
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(function (stream) {
-      var d = document.createElement('div'); d.className = 'cam';
-      d.innerHTML = '<video playsinline muted autoplay></video><div class="tip">ظبّط الإطار على شاشة العداد البيضاء كلها</div><div class="frame"><i></i></div><div class="live">لازم يظهر Volumetric flow rate والرقم ووحدة m3/s</div>' +
-        '<div class="ctl"><button class="cb" data-c="x">إلغاء</button><button class="shot" data-c="s" aria-label="التقاط"></button><button class="cb" data-c="t" id="torchbtn" style="visibility:hidden">إضاءة</button></div>';
-      document.body.appendChild(d);
-      var v = d.querySelector('video'), track = stream.getVideoTracks()[0], torchOn = false;
-      v.srcObject = stream;
-      try { var caps = track.getCapabilities ? track.getCapabilities() : {}; if (caps.torch) d.querySelector('#torchbtn').style.visibility = 'visible'; } catch (e) { /* مفيش دعم */ }
-      function done(val) { try { if (torchOn) track.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {} stream.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; d.remove(); resolve(val); }
-      function cropJpeg() {
-        if (!v.videoWidth) return null;
-        var vr = v.getBoundingClientRect(), fr = d.querySelector('.frame').getBoundingClientRect();
-        var sc = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * sc) / 2, oy = (vr.height - v.videoHeight * sc) / 2;
-        var sx = (fr.left - vr.left - ox) / sc, sy = (fr.top - vr.top - oy) / sc, sw = fr.width / sc, sh = fr.height / sc;
-        var mx = sw * 0.03, my = sh * 0.03;                      // هامش صغير حوالين الشاشة
-        sx = Math.max(0, sx - mx); sy = Math.max(0, sy - my); sw = Math.min(v.videoWidth - sx, sw + 2 * mx); sh = Math.min(v.videoHeight - sy, sh + 2 * my);
-        return toJpeg(v, sx, sy, sw, sh);
-      }
-      d.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-c]'); if (!b) return;
-        if (b.dataset.c === 'x') return done(null);
-        if (b.dataset.c === 't') { torchOn = !torchOn; try { track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e2) { torchOn = false; } b.textContent = torchOn ? 'إطفاء الإضاءة' : 'إضاءة'; return; }
-        var j = cropJpeg(); if (!j) return toast('الكاميرا لسه بتجهّز، حاول بعد ثانية');
-        done({ jpg: j });
-      });
-    }).catch(function () { resolve(fileFallback()); });
-  });
-}
-function fileFallback() {
-  return new Promise(function (resolve) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
-    inp.onchange = function () {
-      var f = inp.files && inp.files[0]; if (!f) return resolve(null);
-      var img = new Image(), url = URL.createObjectURL(f);
-      img.onload = function () { var j = toJpeg(img, 0, 0, img.width, img.height); URL.revokeObjectURL(url); img.src = ''; resolve({ jpg: j }); };
-      img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
-      img.src = url;
-    };
-    inp.click();
-  });
-}
 
 /* ---------- بكرة الوقت ---------- */
 function pickTime(title) {
@@ -900,7 +902,7 @@ var actions = {
   },
   toLevels: function () {
     if (S.me && S.me.role !== 'admin' && !crewOk()) return go('shift');
-    var k = lvHourKey(); if (!S.lv || S.lv.key !== k) { S.lv = lvNew(); S.lv.key = k; } else { S.lv.loading = true; }
+    S.lv = lvNew(); S.lv.key = lvHourKey();
     go('levels');
     api('levelsState').then(function (st) {
       if (!S.lv) return;
@@ -915,28 +917,19 @@ var actions = {
     if (i >= 0) S.lv.sel.splice(i, 1); else S.lv.sel.push(n);
     S.lv.sel.sort(function (a, b) { return a - b; }); render(); lvPaint();
   },
-  lvRuler: function () {
-    S.lv.rerr = ''; lvRead();
-    rulerShot().then(function (res) {
-      if (!res) return;
-      if (res.denied) { S.lv.ruler = false; S.lv.photo = null; S.lv.rerr = 'لم يتم السماح باستخدام الكاميرا. فعّل إذن الكاميرا للتطبيق من إعدادات المتصفح ثم أعد التصوير. لا يمكن إكمال التسجيل بدون صورة المسطرة.'; render(); return lvPaint(); }
-      S.lv.photo = res.jpg;
-      countdown7().then(function () { S.lv.ruler = true; S.lv.rerr = ''; render(); lvPaint(); });
-    });
-  },
   lvSave: function () {
     lvRead(); var L = S.lv; lvFields().forEach(function (f) { L.touched[f.id] = true; });
     if (!lvAllOk()) { render(); lvPaint(); return toast(lvMatch().ok ? 'راجع القيم المكتوبة' : 'اختيار المضخات لا يطابق حالة التشغيل'); }
     if (S.fly) return; progress(true);
     var mv = {}; lvFields().forEach(function (f) { if (f.k === 'mv') mv[f.i] = parseFloat(normNum(L.mv[f.i])); });
-    api('saveLevels', { pumps: L.sel, suction: parseFloat(normNum(L.suction)), discharge: parseFloat(normNum(L.discharge)), mv: mv, lv: parseFloat(normNum(L.lv)), rulerDone: !!(L.st && L.st.ruler && L.ruler) }).then(function (r) {
+    api('saveLevels', { pumps: L.sel, suction: parseFloat(normNum(L.suction)), discharge: parseFloat(normNum(L.discharge)), mv: mv, lv: parseFloat(normNum(L.lv)) }).then(function (r) {
       progress(false);
       if (!r.ok) {
         if (r.code === 'PUMPMATCH' || r.code === 'WINDOW') api('levelsState').then(function (st) { if (st.ok && S.lv) { S.lv.st = st; S.lv.off = st.now - Date.now(); if (S.view === 'levels') { render(); lvPaint(); } } });
         return notice(h(r.error));
       }
       L.rec = r.record; L.img = null; render();
-      lvImage(r.record, L.st && L.st.ruler ? L.photo : null).then(function (u) { L.img = u; L.photo = null; if (S.view === 'levels') render(); });
+      lvImage(r.record).then(function (u) { L.img = u; if (S.view === 'levels') render(); });
     });
   },
   lvDownload: function () {
@@ -972,30 +965,6 @@ var actions = {
     });
   },
   tvPump: function (t) { S.tv.pump = Number(t.dataset.n); go('thermPump'); tvPaint(); },
-  tvShoot: function (t) {
-    var sc = t.dataset.s, pg = Number(t.dataset.pg) === 2 ? 2 : 1, p = S.tv.pump, d = tvDraft(p); tvRead();
-    rulerShot('صوّر شاشة ' + sc.toUpperCase() + ' (الصفحة ' + pg + ': ' + (pg === 1 ? 'AI_VAL1 إلى AI_VAL4' : 'AI_VAL5 إلى AI_VAL8') + ') كاملة وواضحة', 1600).then(function (res) {
-      if (!res) return;
-      if (res.denied) { d.msg[sc] = 'لم يتم السماح بالكاميرا. فعّل الإذن أو اكتب القيم يدويًا.'; render(); return tvPaint(); }
-      var img = res.jpg;
-      function send(data) {
-        d.msg[sc] = 'جاري قراءة ' + sc.toUpperCase() + '…'; render(); tvPaint();
-        var req = CFG.SCRIPT_URL === 'DEMO' ? Promise.resolve({ ok: false, error: 'القراءة الآلية غير متاحة في النسخة التجريبية.' }) : api('thermOcr', { screen: sc, page: pg, image: data });
-        req.then(function (r) {
-          if (!r.ok) d.msg[sc] = r.error || 'تعذرت القراءة. اكتب القيم يدويًا.';
-          else if (r.noKey || r.failed) d.msg[sc] = 'تعذرت القراءة الآلية. اكتب القيم يدويًا.';
-          else {
-            var got = Object.keys(r.values || {}), pgCh = tvScreenCh(sc).filter(function (c) { var n = Number(c.ch.replace('AI_VAL', '')); return pg === 1 ? n <= 4 : n >= 5; }).map(function (c) { return c.ch; }); d.unclear[sc] = d.unclear[sc].filter(function (k) { return pgCh.indexOf(k) < 0; }).concat(r.unclear || []);
-            got.forEach(function (k) { d[sc][k] = r.values[k]; d.units[sc][k] = (r.units || {})[k] || ''; });
-            if (got.length) d.src[sc] = 'ocr';
-            d.msg[sc] = got.length ? 'تمت قراءة ' + got.length + ' قيمة. راجعها قبل الحفظ' + (d.unclear[sc].length ? '، والباقي اكتبه يدويًا.' : '.') : 'لم تُقرأ أي قيمة بوضوح. أعد التصوير أو اكتبها يدويًا.';
-          }
-          if (S.view === 'thermPump') { render(); tvPaint(); }
-        });
-      }
-      if (img.length > 800000) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'), k = 1100 / im.width; cv.width = 1100; cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); send(cv.toDataURL('image/jpeg', 0.8)); }; im.src = img; } else send(img);
-    });
-  },
   tvSave: function () {
     tvRead(); tvPaint(); var p = S.tv.pump, d = tvDraft(p);
     if (!(tvFull(p, 'x105') && tvFull(p, 'x110') && tvOk(d.cur))) return toast('كمّل كل القيم الأول');
@@ -1025,33 +994,9 @@ var actions = {
     var p = S.dash.pumps[S.pump - 1]; if (p.pending) return toast('جاري تأكيد العملية…'); if (!p.running) return;
     ask('تأكيد فصل مضخة ' + S.pump + '؟', 'تأكيد الفصل', 'رجوع', true).then(function (ok) { if (ok) doPumpEvent('stop'); });
   },
-  shoot: function () {
-    var p = S.dash.pumps[S.pump - 1], si = S.dash.slot;
-    if (p.pending) return toast('جاري تأكيد العملية…');
-    if (!p.running) return;
-    if (p.status === 'done') return notice('تم تسجيل هذه الفترة. الموعد القادم الساعة ' + si.next + '.');
-    if (!si.open) return notice('التسجيل مقفول الآن. الموعد القادم الساعة ' + si.next + '.');
-    takePhoto().then(function (r) {
-      if (!r) return;
-      // حالة انتظار مع عدّاد ثواني، وبنقيس الزمن الفعلي للقراءة
-      var t0 = Date.now(), el;
-      busy(true, 'جاري قراءة الرقم…');
-      var iv = setInterval(function () { if (busyEl) busyEl.textContent = 'جاري قراءة الرقم… ' + Math.round((Date.now() - t0) / 1000) + ' ث'; }, 500);
-      var req = CFG.SCRIPT_URL === 'DEMO' ? Promise.resolve({ ok: true, value: '6.51' })   /* الوضع التجريبي: قيمة وهمية بس للتجربة */ : api('ocr', { image: r.jpg });
-      req.then(function (res) {
-        clearInterval(iv); busy(false);
-        var ms = Date.now() - t0, val = (res && res.ok) ? strictFlow(res.value) : '';
-        try { console.log('ocr', ms + 'ms', 'image ~' + Math.round(r.jpg.length * 0.75 / 1024) + 'KB', val || '(none)'); } catch (e) {}
-        var why = val ? '' : !res ? '' : !res.ok ? (res.code === 'NET' ? 'مفيش اتصال بالإنترنت' : (res.error || 'خطأ من السيرفر')) : res.demo ? 'الوضع التجريبي' : res.noKey ? 'مفتاح Gemini مش مضاف في Apps Script' : res.failed ? 'Gemini رفض الطلب: ' + (res.why || '') : (res.why || 'الصورة مش واضحة بما يكفي');
-        S.pv = { value: val, valve: '', captured: true, ocrMs: val ? ms : 0 }; render();
-        if (!val) notice('تعذرت قراءة الرقم' + (why ? ' (' + h(why) + ')' : '') + '. صوّر تاني والشاشة كلها جوه الإطار من غير انعكاس ضوء، أو اكتب القيمة يدوياً.');
-        var f = document.getElementById('f-val'); if (f) f.focus();
-      });
-    });
-  },
   savePump: function () {
     var pv = S.pv, m = flowMsg(pv.value), vm = valveMsg(pv.valve);
-    if (!pv.captured || !m.ok) return;
+    if (!m.ok) return;
     if (!vm.ok) return notice(vm.bad ? vm.html : 'اكتب نسبة فتح المحبس.');
     var n = parseFloat(normNum(pv.value)), vl = parseFloat(normNum(pv.valve)), p = S.dash.pumps[S.pump - 1];
     var dev = p.lastValue && p.lastValue > 0 && Math.abs(n - p.lastValue) / p.lastValue > 0.3;
@@ -1060,7 +1005,7 @@ var actions = {
       var id = S.pump, key = 'sv' + id;
       if (lockKeys[key] || isPending(id)) return;     // منع الحفظ المزدوج
       lockKeys[key] = true; pendingOps++;
-      var prevDash = JSON.parse(JSON.stringify(S.dash)), savedPv = { value: pv.value, valve: pv.valve, captured: true }, pp = S.dash.pumps[id - 1];
+      var prevDash = JSON.parse(JSON.stringify(S.dash)), savedPv = { value: pv.value, valve: pv.valve }, pp = S.dash.pumps[id - 1];
       // نرجع لقايمة المضخات فوراً ونعلّم المضخة "جاري التأكيد"، ولا نعرض "تم الحفظ" إلا بعد تأكيد السيرفر
       pp.status = 'done'; pp.pending = true; S.dash.done++; go('pumps');
       api('saveReading', { pump: id, value: n, valve: vl }).then(function (res) {
@@ -1151,32 +1096,39 @@ var actions = {
     });
   },
   mtBase: function () {
-    var d = modal('<div class="msg"><b>الرصيد الافتتاحي لساعات التشغيل</b><br><small style="color:var(--tx2)">ساعات تشغيل المضخة قبل ما نبدأ نسجّل في التطبيق. بتتجمع مع الساعات المسجّلة، ومش بتتصفّر أبداً.</small></div><label>الساعات</label><input type="text" inputmode="decimal" dir="ltr" style="text-align:right" id="mt-base" value="' + h(S.mp.st.baseHours) + '"><div class="err" id="mt-err"></div><div class="grid2" style="margin-top:10px"><button class="btn primary" data-m="save">حفظ</button><button class="btn" data-m="no">إلغاء</button></div>');
+    var d = modal('<div class="msg"><b>الرصيد الافتتاحي لساعات التشغيل</b><br><small style="color:var(--tx2)">ساعات تشغيل المضخة قبل ما نبدأ نسجّل في التطبيق. بتتجمع مع الساعات المسجّلة، ومش بتتصفّر أبداً.</small></div><label>الساعات (مثال 120 أو 120:30)</label><input type="text" inputmode="decimal" dir="ltr" style="text-align:right" id="mt-base" value="' + h(S.mp.st.baseHours) + '"><div class="err" id="mt-err"></div><div class="grid2" style="margin-top:10px"><button class="btn primary" data-m="save">حفظ</button><button class="btn" data-m="no">إلغاء</button></div>');
     d.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'no') return d.remove();
-      var v = normNum(d.querySelector('#mt-base').value), n = Number(v), err = d.querySelector('#mt-err');
-      if (!v || !isFinite(n) || n < 0) { err.textContent = 'اكتب رقماً صحيحاً.'; return; }
+      var v = normNum(d.querySelector('#mt-base').value), n = parseHM(v), err = d.querySelector('#mt-err');
+      if (!v || !isFinite(n) || n < 0) { err.textContent = 'اكتب ساعات صحيحة (مثال 120 أو 120:30، والدقائق من 00 إلى 59).'; return; }
       if (S.fly) return; progress(true);
       api('setHoursBase', { pump: S.mp.pump, hours: n }).then(function (r) { progress(false); if (!r.ok) { err.textContent = r.error; return; } d.remove(); S.mp.st = r; if (S.view === 'maintPump') render(); toast('تم الحفظ'); });
     });
   },
   pumpMaintToggle: function () {
-    var p = S.dash.pumps[S.pump - 1], on = !p.maintenance;
-    if (p.running) return notice('المضخة شغالة. افصلها الأول وبعدين حوّلها لتحت الصيانة.');
-    ask(on ? 'تحويل مضخة ' + S.pump + ' لتحت الصيانة؟ مش هتتشغل لحد ما تنهي الصيانة.' : 'إنهاء صيانة مضخة ' + S.pump + '؟ هترجع متوقفة.', on ? 'تأكيد' : 'إنهاء الصيانة', 'رجوع', false).then(function (ok) {
-      if (!ok || S.fly) return; progress(true);
-      api('pumpMaint', { pump: S.pump, on: on }).then(function (r) {
-        progress(false); if (!r.ok) return notice(h(r.error));
-        S.dash = r; toast(on ? 'المضخة تحت الصيانة' : 'انتهت الصيانة'); if (S.view === 'maintPump') mtLoad(true); else render();
-      });
+    var no = S.view === 'maintPump' && S.mp ? S.mp.pump : S.pump, p = S.dash.pumps[no - 1];
+    if (!p.maintenance) { if (p.running) return notice('المضخة شغالة. افصلها الأول وبعدين حوّلها لتحت الصيانة.'); return maintEntryForm(no); }
+    maintExitForm(no, p);
+  },
+  maintWinHist: function (t) {
+    var no = Number(t.dataset.n); busy(true, 'جاري التحميل…');
+    api('maintHistory', { pump: no }).then(function (r) {
+      busy(false); if (!r.ok) return notice(h(r.error));
+      var l = r.items.map(function (x) { return '<div style="padding:10px 0;border-bottom:.5px solid var(--bd);text-align:right"><b style="font-size:14px">' + h(x.entry) + ' ← ' + (x.ongoing ? 'مستمرة حتى الآن' : h(x.exit)) + '</b><small style="display:block;color:var(--tx2)">المدة ' + h(x.durationHM) + ' ساعة:دقيقة · السبب: ' + h(x.reason) + (x.by ? ' · سجّلها: ' + h(x.by) : '') + (x.exitStatus ? ' · بعد الخروج: ' + (x.exitStatus === 'running' ? 'تشغيل' : 'جاهزة') : '') + (x.exitNote ? ' · ' + h(x.exitNote) : '') + '</small></div>'; }).join('');
+      notice('<b>سجل صيانة مضخة ' + no + '</b><div style="max-height:50vh;overflow:auto;margin-top:8px">' + (l || '<p class="hint">لا توجد فترات صيانة مسجّلة.</p>') + '</div>');
     });
   },
   vwRefresh: function () { vwLoad(); toast('جاري التحديث…'); },
   makeWeekReport: function () { openReport('weekReport', 'جاري إنشاء تقرير الأسبوع… ثواني'); },
   makeMaintReport: function () { openReport('maintReport', 'جاري إنشاء تقرير الصيانة… ثواني'); },
-  makeDayReport: function () {
-    if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, 'جاري إنشاء تقرير اليوم… ثواني');
-    api('dayReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } showReport(w, r); });
+  toDaily: function () { S.dr = S.dr || { type: '', day: dayKeyNow() }; S.dr.type = ''; S.dr.day = dayKeyNow(); go('dailyRep'); },
+  drType: function (t) { S.dr.type = t.dataset.t; render(); },
+  drBack: function () { if (S.dr.type) { S.dr.type = ''; render(); } else go('admin'); },
+  drOpen: function () {
+    var d = document.getElementById('dr-day'), day = d ? d.value : S.dr.day; S.dr.day = day;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return notice('اختار تاريخ التقرير.');
+    if (day > dayKeyNow()) return notice('لا يمكن اختيار تاريخ في المستقبل.');
+    openReport(S.dr.type === 'flow' ? 'flowDayReport' : 'thermDayReport', 'جاري تجهيز التقرير… ثواني', { day: day });
   },
   makeReport: function () {
     if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, 'جاري إنشاء التقرير… ثواني');
@@ -1225,8 +1177,8 @@ function vHub() {
 
 /* ---------- المناسيب والجهود ---------- */
 var LIMS = { suction: [148.5, 152.5], discharge: [174, 176], mv: [10.5, 12.5], lv: [360, 400] }, MVG = [[1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]];
-function lvNew() { return { key: '', st: null, off: 0, sel: [], suction: '', discharge: '', mv: {}, lv: '', ruler: false, photo: null, rerr: '', rec: null, img: null, touched: {}, loading: true, err: '' }; }
-function lvHourKey() { var p = cairoParts(Date.now()); return p.y + '-' + p.m + '-' + p.d + '-' + p.H; }
+function lvNew() { return { key: '', st: null, off: 0, sel: [], suction: '', discharge: '', mv: {}, lv: '', rec: null, img: null, touched: {}, loading: true, err: '' }; }
+function lvHourKey() { return 'latest'; }
 function lvCheck(v, lim, label) {
   var t = normNum(v); if (t === '') return { ok: false, empty: true, msg: 'اكتب ' + label + '.' };
   var n = Number(t); if (!isFinite(n) || !/^-?\d+(\.\d+)?$/.test(t)) return { ok: false, msg: 'رقم غير صحيح.' };
@@ -1240,7 +1192,7 @@ function lvMatch() {
 }
 function lvFields() {
   var L = S.lv, f = [{ id: 'lv-suc', k: 'suction', lim: LIMS.suction, label: 'منسوب السحب' }];
-  if (!(L.st && L.st.ruler) || L.ruler) f.push({ id: 'lv-dis', k: 'discharge', lim: LIMS.discharge, label: 'منسوب الطرد' });
+  f.push({ id: 'lv-dis', k: 'discharge', lim: LIMS.discharge, label: 'منسوب الطرد' });
   MVG.forEach(function (g, i) { if (g.some(function (p) { return L.sel.indexOf(p) >= 0; })) f.push({ id: 'lv-mv' + (i + 1), k: 'mv', i: i + 1, lim: LIMS.mv, label: 'جهد المتوسط' }); });
   f.push({ id: 'lv-lv', k: 'lv', lim: LIMS.lv, label: 'جهد المنخفض' });
   return f;
@@ -1248,7 +1200,6 @@ function lvFields() {
 function lvVal(f) { var L = S.lv; return f.k === 'mv' ? L.mv[f.i] : L[f.k]; }
 function lvAllOk() {
   var L = S.lv; if (!lvMatch().ok) return false;
-  if (L.st && L.st.ruler && !L.ruler) return false;
   return lvFields().every(function (f) { return lvCheck(lvVal(f), f.lim, f.label).ok; });
 }
 function lvPaint() {   // تحديث الرسائل والزر من غير إعادة رسم الشاشة (عشان الكيبورد ما يقفلش)
@@ -1266,30 +1217,29 @@ function lvPaint() {   // تحديث الرسائل والزر من غير إع�
   }
   var b = document.getElementById('lv-save'); if (b) b.className = 'btn ' + (lvAllOk() ? 'primary' : 'off');
 }
+function lvLatestBox(lt) {
+  if (!lt) return '<div class="mbox">لم تُحفظ أي قراءة مناسيب وجهود بعد.</div>';
+  var mv = MVG.map(function (g, i) { return lt.mv && lt.mv[i + 1] !== undefined ? 'جهد متوسط (مضخات ' + g.join('، ') + '): <b dir="ltr">' + h(lt.mv[i + 1]) + ' kV</b>' : ''; }).filter(String).join(' · ');
+  return '<div class="mbox good"><b>آخر قراءة محفوظة</b><br><small>آخر تحديث: ' + fD(lt.at) + ' ' + fT(lt.at) + (lt.byName ? ' · ' + h(lt.byName) : '') + '</small><br>' +
+    'السحب: <b dir="ltr">' + h(lt.suction) + ' م</b> · الطرد: <b dir="ltr">' + h(lt.discharge) + ' م</b> · جهد منخفض: <b dir="ltr">' + h(lt.lv) + ' فولت</b>' + (mv ? '<br>' + mv : '') +
+    '<br>المضخات الشغالة وقتها: ' + (lt.pumps && lt.pumps.length ? lt.pumps.join('، ') : 'لا يوجد') + '</div>';
+}
 function vLevels() {
   var L = S.lv, hdr = top('المناسيب والجهود', 'toHub');
   if (!L || (L.loading && !L.st)) return '<div class="screen">' + hdr + '<p class="hint">جاري التحميل…</p></div>';
   if (L.rec) return vLvDone(hdr);
   var st = L.st;
   if (!st) return '<div class="screen">' + hdr + '<div class="mbox bad">' + h(L.err || 'تعذر التحميل.') + '</div><button class="btn" data-act="toLevels">إعادة المحاولة</button></div>';
-  var open = st.open && (Date.now() + L.off) <= st.closesAt;
-  if (st.done) return '<div class="screen">' + hdr + connLine() + '<div class="mbox good">تم تسجيل مناسيب وجهود هذه الساعة بالفعل.</div><p class="hint">الموعد القادم الساعة ' + st.nextLabel + '.</p></div>';
-  if (!open) return '<div class="screen">' + hdr + connLine() + '<div class="mbox bad">فترة تسجيل المناسيب والجهود انتهت.</div><p class="hint">التسجيل متاح من أول الساعة لحد الدقيقة 30. الموعد القادم الساعة ' + st.nextLabel + '.</p></div>';
   var chips = ''; for (var i = 1; i <= 11; i++) chips += '<button class="' + (L.sel.indexOf(i) >= 0 ? 'on' : '') + '" data-act="lvPump" data-n="' + i + '">' + i + '</button>';
   function fld(id, label, val, lim, extra, dis) {
-    return '<label for="' + id + '">' + label + (extra ? ' <small style="color:var(--tx3)">' + extra + '</small>' : '') + '</label><input id="' + id + '" type="text" inputmode="decimal" dir="ltr" style="text-align:right" autocomplete="off"' + (dis ? ' disabled' : '') + ' value="' + h(val || '') + '"><div class="ferr" id="' + id + '-e"></div><div class="fnote">من ' + lim[0] + ' إلى ' + lim[1] + '</div>';
+    return '<label for="' + id + '">' + label + (extra ? ' <small style="color:var(--tx3)">' + extra + '</small>' : '') + '</label><input id="' + id + '" type="text" inputmode="decimal" dir="ltr" style="text-align:right" autocomplete="off"' + (dis ? ' disabled' : '') + ' value="' + h(val || '') + '"><div class="ferr" id="' + id + '-e"></div><div class="fnote">المدى المسموح: ' + lim[0] + ' إلى ' + lim[1] + '</div>';
   }
-  var ruler = '';
-  if (st.ruler) {
-    ruler = '<div class="mbox ' + (L.ruler ? 'good' : '') + '" style="margin-top:14px"><b>تصوير مسطرة الطرد إجباري في هذه الفترة</b><br>' + (L.ruler ? 'تم تجهيز الصورة (محفوظة مؤقتًا في التطبيق فقط، ولم تُرسل أو تُخزَّن في أي مكان).' : 'صوّر المسطرة بالكاميرا الخلفية، وبعدها يُفتح حقل منسوب الطرد.') + '</div>' +
-      (L.rerr ? '<div class="ferr">' + h(L.rerr) + '</div>' : '') + '<button class="btn" data-act="lvRuler">' + (L.ruler ? 'إعادة تصوير المسطرة' : 'تصوير المسطرة') + '</button>';
-  }
-  var fields = fld('lv-suc', 'منسوب السحب (م)', L.suction, LIMS.suction) + ruler + (st.ruler && !L.ruler ? '' : fld('lv-dis', 'منسوب الطرد (م)', L.discharge, LIMS.discharge));
+  var fields = fld('lv-suc', 'منسوب السحب (م)', L.suction, LIMS.suction) + fld('lv-dis', 'منسوب الطرد (م)', L.discharge, LIMS.discharge);
   MVG.forEach(function (g, i) { if (g.some(function (p) { return L.sel.indexOf(p) >= 0; })) fields += fld('lv-mv' + (i + 1), 'جهد المتوسط (kV) — مضخات ' + g.filter(function (p) { return L.sel.indexOf(p) >= 0; }).join('، '), L.mv[i + 1], LIMS.mv); });
   fields += fld('lv-lv', 'جهد المنخفض (فولت)', L.lv, LIMS.lv);
-  return '<div class="screen">' + hdr + connLine() + '<div class="slotline"><span>التسجيل متاح لحد ' + fT(st.closesAt) + '</span><span>وردية ' + h(st.shift && st.shift.label || '') + '</span></div>' +
+  return '<div class="screen">' + hdr + connLine() + lvLatestBox(st.latest) + '<div class="slotline"><span>تحديث القراءة (بتتحفظ آخر قيمة بس)</span><span>وردية ' + h(st.shift && st.shift.label || '') + '</span></div>' +
     '<label>اختر المضخات الشغالة</label><div class="chips">' + chips + '</div><div class="mbox" id="lv-match"></div>' + fields +
-    '<div class="sp"></div><button class="btn off" id="lv-save" data-act="lvSave" style="margin-top:18px">حفظ وإنشاء التقرير</button></div>';
+    '<div class="sp"></div><button class="btn off" id="lv-save" data-act="lvSave" style="margin-top:18px">تحديث وإنشاء التقرير</button></div>';
 }
 function vLvDone(hdr) {
   var L = S.lv;
@@ -1298,7 +1248,7 @@ function vLvDone(hdr) {
 }
 
 /* صورة التقرير: بتتولد على الجهاز بـ Canvas، ومش بتتخزن في أي مكان */
-function lvImage(rec, photo) {
+function lvImage(rec) {
   return new Promise(function (resolve) {
     var W = 1080, rows = [], sh = rec.shift || {}, at = rec.at, run = rec.pumps;
     rows.push(['التاريخ', fD(at) + ' (' + dayName(at) + ')']); rows.push(['الوقت', fT(at)]);
@@ -1308,9 +1258,9 @@ function lvImage(rec, photo) {
     rows.push(['منسوب السحب', rec.suction.toFixed(2) + ' م']); rows.push(['منسوب الطرد', rec.discharge.toFixed(2) + ' م']);
     MVG.forEach(function (g, i) { if (rec.mv[i + 1] !== undefined) rows.push(['جهد المتوسط (مضخات ' + g.filter(function (p) { return run.indexOf(p) >= 0; }).join('، ') + ')', Number(rec.mv[i + 1]).toFixed(2) + ' kV']); });
     rows.push(['جهد المنخفض', Number(rec.lv).toFixed(1) + ' فولت']);
-    var RH = 76, HEAD = 210, ph = 0, pimg = null;
+    var RH = 76, HEAD = 210;
     function draw() {
-      var H = HEAD + rows.length * RH + (pimg ? ph + 90 : 0) + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var H = HEAD + rows.length * RH + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       var c = cv.getContext('2d'), F = '"Segoe UI",Tahoma,Arial,sans-serif';
       c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
       c.fillStyle = '#1a3a6e'; c.fillRect(0, 0, W, HEAD);
@@ -1325,56 +1275,11 @@ function lvImage(rec, photo) {
         var t = r[1]; while (c.measureText(t).width > W * 0.5 && t.length > 4) t = t.slice(0, -2); c.direction = /[؀-ۿ]/.test(t) ? 'rtl' : 'ltr'; c.textAlign = 'left'; c.fillText(t, 40, y + 48);
       });
       var y2 = HEAD + rows.length * RH;
-      if (pimg) { c.direction = 'rtl'; c.textAlign = 'right'; c.fillStyle = '#4a5568'; c.font = '600 28px ' + F; c.fillText('صورة مسطرة الطرد', W - 40, y2 + 52); c.drawImage(pimg, 40, y2 + 70, W - 80, ph); y2 += ph + 90; }
       c.fillStyle = '#8b97a8'; c.font = '500 22px ' + F; c.direction = 'rtl'; c.textAlign = 'center'; c.fillText('تم إنشاء التقرير من تطبيق محطة 5 · ' + fD(Date.now()) + ' ' + fT(Date.now()), W / 2, y2 + 56);
       var logo = new Image(); logo.onload = function () { var r = Math.min(200 / logo.width, 130 / logo.height); c.drawImage(logo, 45 + (200 - logo.width * r) / 2, 40 + (130 - logo.height * r) / 2, logo.width * r, logo.height * r); done(); }; logo.onerror = done; logo.src = BOOT_LOGO;
       function done() { resolve(cv.toDataURL('image/jpeg', 0.9)); }
     }
-    if (photo) { pimg = new Image(); pimg.onload = function () { ph = Math.round((W - 80) * pimg.height / pimg.width); ph = Math.min(ph, 900); draw(); }; pimg.onerror = function () { pimg = null; draw(); }; pimg.src = photo; } else draw();
-  });
-}
-/* كاميرا خلفية لصورة المسطرة (منفصلة تمامًا عن كاميرا قراءة العداد). الرفض = مفيش إكمال */
-function rulerFile(maxW) {
-  return new Promise(function (resolve) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
-    inp.onchange = function () {
-      var f = inp.files && inp.files[0]; if (!f) return resolve(null);
-      var img = new Image(), url = URL.createObjectURL(f);
-      img.onload = function () {
-        var k = Math.min(1, maxW / img.width), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); var j = cv.toDataURL('image/jpeg', 0.8); URL.revokeObjectURL(url); img.src = ''; resolve({ jpg: j });
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
-      img.src = url;
-    };
-    inp.click();
-  });
-}
-function rulerShot(tip, maxW) {
-  tip = tip || 'وجّه الكاميرا للمسطرة وصوّرها'; maxW = maxW || 1280;
-  return new Promise(function (resolve) {
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return resolve(rulerFile(maxW));
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: maxW } }, audio: false }).then(function (stream) {
-      var d = document.createElement('div'); d.className = 'cam';
-      d.innerHTML = '<video playsinline muted autoplay></video><div class="tip">' + h(tip) + '</div><div class="ctl"><button class="cb" data-c="x">إلغاء</button><button class="shot" data-c="s" aria-label="التقاط"></button><span style="width:60px"></span></div>';
-      document.body.appendChild(d);
-      var v = d.querySelector('video'); v.srcObject = stream;
-      function end(val) { stream.getTracks().forEach(function (t) { t.stop(); }); v.srcObject = null; d.remove(); resolve(val); }
-      d.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-c]'); if (!b) return;
-        if (b.dataset.c === 'x') return end(null);
-        if (!v.videoWidth) return toast('الكاميرا لسه بتجهّز، حاول بعد ثانية');
-        var k = Math.min(1, maxW / v.videoWidth), cv = document.createElement('canvas'); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
-        cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height); end({ jpg: cv.toDataURL('image/jpeg', 0.8) });
-      });
-    }).catch(function () { resolve(rulerFile(maxW)); });
-  });
-}
-function countdown7() {
-  return new Promise(function (resolve) {
-    var d = document.createElement('div'); d.className = 'cd'; document.body.appendChild(d); var n = 7;
-    function paint() { d.innerHTML = '<b>' + n + '</b><p>جارٍ تجهيز الصورة على الجهاز…</p><small>الصورة محفوظة مؤقتًا في التطبيق فقط ولن تُرسل أو تُخزَّن.</small>'; }
-    paint(); var t = setInterval(function () { n--; if (n > 0) return paint(); clearInterval(t); d.innerHTML = '<p style="font-size:22px;font-weight:700">تم تجهيز الصورة</p><small>الصورة جاهزة على جهازك فقط.</small>'; setTimeout(function () { d.remove(); resolve(); }, 1200); }, 1000);
+    draw();
   });
 }
 
@@ -1444,15 +1349,15 @@ function tvFieldsHtml(p, sc) {
     var id = 'tv-' + sc + '-' + c.ch, u = d.units[sc][c.ch] || '', un = d.unclear[sc].indexOf(c.ch) >= 0;
     return '<div class="tvrow"><label for="' + id + '">' + h(c.desc) + (c.pt ? ' <b>' + c.pt + '</b>' : '') + ' <small>(' + c.ch + ')</small></label>' +
       '<input id="' + id + '" type="text" inputmode="decimal" dir="ltr" style="text-align:right" autocomplete="off" value="' + h(d[sc][c.ch] || '') + '">' +
-      '<small>' + (u ? 'الوحدة المقروءة: ' + h(u) + ' · ' : '') + 'حد الإنذار: ' + c.lim + (c.kind === 'vib' ? ' (الوحدة غير معتمدة بعد)' : '°C') + '</small>' +
-      (un ? '<div class="ferr">لم تُقرأ بوضوح، اكتبها يدويًا.</div>' : '') + '<div class="tvwarn" id="' + id + '-w"></div></div>';
+      '<small>' + '' + 'حد الإنذار: ' + c.lim + (c.kind === 'vib' ? ' (الوحدة غير معتمدة بعد)' : '°C') + '</small>' +
+      '<div class="tvwarn" id="' + id + '-w"></div></div>';
   }).join('');
 }
 function vThermPump() {
   var p = S.tv && S.tv.pump, d = tvDraft(p), hdr = top('مضخة ' + p, 'toTherm');
   function sec(sc, title) {
-    return '<div class="tvsec"><h3>' + title + '</h3><div class="fnote">الشاشة بتعرض 4 قنوات في الصفحة، فصوّر صفحتين.</div><button class="btn" data-act="tvShoot" data-s="' + sc + '" data-pg="1">تصوير ' + title + ' - الصفحة 1 (AI_VAL1-4)</button><button class="btn" data-act="tvShoot" data-s="' + sc + '" data-pg="2" style="margin-top:8px">تصوير ' + title + ' - الصفحة 2 (AI_VAL5-8)</button>' +
-      (d.msg[sc] ? '<div class="fnote">' + h(d.msg[sc]) + '</div>' : '') + '<div class="fnote">راجع القيم وعدّل أي رقم يدويًا قبل الحفظ.</div>' + tvFieldsHtml(p, sc) + '</div>';
+    return '<div class="tvsec"><h3>' + title + '</h3>' +
+      (d.msg[sc] ? '<div class="fnote">' + h(d.msg[sc]) + '</div>' : '') + '<div class="fnote">اكتب قيم القناة من الشاشة، وراجع الأرقام قبل الحفظ.</div>' + tvFieldsHtml(p, sc) + '</div>';
   }
   return '<div class="screen">' + hdr + '<div class="mbox" id="tv-status"></div>' + sec('x105', 'X105') + sec('x110', 'X110') +
     '<div class="tvsec" id="tv-cur-sec" style="display:none"><h3>متوسط التيار (A)</h3><div class="tvrow"><input id="tv-cur" type="text" inputmode="decimal" dir="ltr" style="text-align:right" autocomplete="off" value="' + h(d.cur || '') + '"><small>النطاق الطبيعي من 150 إلى 210 أمبير</small><div class="tvwarn" id="tv-cur-w"></div></div></div>' +
@@ -1550,7 +1455,6 @@ if ('serviceWorker' in navigator) {
     if (exiting) return;
     guard();                                    // نفضل دايماً فوق نقطة أمان، فالرجوع مش بيطلعنا بالغلط
     if (confirmBox) return;                     // سؤال الخروج ظاهر: الرجوع ما بيعملش حاجة
-    var cam = document.querySelector('.cam [data-c="x"]'); if (cam) return cam.click();   // الكاميرا مفتوحة: إلغاء
     var ov = document.querySelector('.ov'); if (ov) return ov.remove();                   // أي رسالة/نافذة: تتقفل
     if (document.querySelector('.busy')) return;                                           // لسه بنحمّل: استنى
     var v = S.view, admin = S.me && S.me.role === 'admin';

@@ -1,7 +1,7 @@
 // الأول الشبكة (عشان التحديثات توصل فوراً)، ولو مفيش نت يفتح من النسخة المخزنة.
 // التطبيق الجديد (app.html وملفاته): لو الشبكة اتأخرت أكتر من 3 ثواني نفتح من النسخة المخزنة فوراً، والتحديث بيتحمّل في الخلفية.
 // باقي الملفات (التطبيق القديم) شغالة زي ما كانت بالظبط.
-var CACHE = 'fq-shell-v8';
+var CACHE = 'fq-shell-v9';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'logo-192.png', 'logo-512.png', 'logo-maskable-512.png', 'app.html', 'fb-backend.js', 'firebase-config.js'];
 
 var FAST = /(^|\/)(app\.html|fb-backend\.js|firebase-config\.js)$/;

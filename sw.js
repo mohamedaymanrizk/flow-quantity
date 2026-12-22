@@ -1,7 +1,7 @@
 // الأول الشبكة (عشان التحديثات توصل فوراً)، ولو مفيش نت يفتح من النسخة المخزنة.
 // التطبيق الجديد (app.html وملفاته): لو الشبكة اتأخرت أكتر من 3 ثواني نفتح من النسخة المخزنة فوراً، والتحديث بيتحمّل في الخلفية.
 // باقي الملفات (التطبيق القديم) شغالة زي ما كانت بالظبط.
-var CACHE = 'fq-shell-v9';
+var CACHE = 'fq-shell-v10';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.json', 'logo-192.png', 'logo-512.png', 'logo-maskable-512.png', 'app.html', 'fb-backend.js', 'firebase-config.js'];
 
 var FAST = /(^|\/)(app\.html|fb-backend\.js|firebase-config\.js)$/;
@@ -40,4 +40,11 @@ self.addEventListener('notificationclick', function (e) {
     for (var i = 0; i < l.length; i++) if ('focus' in l[i]) return l[i].focus();
     return self.clients.openWindow('./');
   }));
+});
+
+// إشعارات الدفع من Firebase (رسائل data بس: title/body/tag). بتظهر حتى لو التطبيق مقفول.
+self.addEventListener('push', function (e) {
+  var d = {}; try { var j = e.data ? e.data.json() : {}; d = j.data || j.notification || j || {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  var title = d.title || 'محطة 5';
+  e.waitUntil(self.registration.showNotification(title, { body: d.body || '', tag: d.tag || undefined, icon: 'logo-192.png', badge: 'logo-192.png', dir: 'rtl', lang: 'ar', requireInteraction: false }));
 });

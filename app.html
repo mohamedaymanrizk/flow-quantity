@@ -50,6 +50,11 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--neu);padding:4px;border-radius:12px;margin-bottom:8px}
 .seg button{border:0;background:none;padding:10px 0;border-radius:9px;font-size:14px;color:var(--tx2);cursor:pointer}
+.mrow{display:block;width:100%;text-align:right;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer;color:var(--tx);font:inherit}.mrow .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.mcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mitem{background:var(--card);border:.5px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}.mitem .mt2{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.mitem .mt small{display:block;color:var(--tx2);font-size:12px;margin-top:2px}
+.stb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.stb button{border:.5px solid var(--bd2);background:var(--neu);color:var(--tx);padding:9px 2px;border-radius:10px;font-size:12.5px;cursor:pointer}
+.stb button.done.on{box-shadow:inset 0 0 0 2px var(--ok);color:var(--ok);font-weight:700}.stb button.not_done.on{box-shadow:inset 0 0 0 2px var(--bad);color:var(--bad);font-weight:700}.stb button.follow_up.on{box-shadow:inset 0 0 0 2px var(--warn);color:var(--warn);font-weight:700}
+.seg3{grid-template-columns:repeat(3,1fr)}.seg3 button{white-space:nowrap;padding:10px 2px}
 .seg button.on{background:var(--card);color:var(--tx);font-weight:600;box-shadow:0 0 0 .5px var(--bd)}
 .brand{text-align:center;margin:28px 0 30px}
 .logo{width:60px;height:60px;border-radius:50%;background:var(--accbg);color:var(--acc);display:inline-flex;align-items:center;justify-content:center}
@@ -194,11 +199,12 @@ function showDbg() {
   if (!el) { el = document.createElement('div'); el.id = 'dbgp'; el.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:rgba(10,12,16,.94);color:#fff;font:12px/1.5 monospace;padding:10px;border-radius:12px;max-height:48vh;overflow:auto;direction:ltr;text-align:left'; document.body.appendChild(el); }
   el.innerHTML = '<div style="direction:rtl;text-align:right;font:13px system-ui">⚠ التطبيق بطيء أو واقف. صوّر الشاشة دي وابعتها</div><button style="margin:6px 0;padding:8px 12px;border-radius:8px;border:0;font:13px system-ui" onclick="dbgReset()">إعادة ضبط وتحميل من جديد</button><pre style="white-space:pre-wrap;margin:0">' + DBG.map(function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }).join('\n') + '</pre>';
 }
-window.addEventListener('error', function (e) { dbg('خطأ: ' + (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')); showDbg(); });
-window.addEventListener('unhandledrejection', function (e) { dbg('وعد مرفوض: ' + ((e.reason && (e.reason.message || e.reason.code)) || e.reason)); showDbg(); });
+window.addEventListener('error', function (e) { dbg('خطأ: ' + (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')); if (!S || S.view === 'boot' || !window.FB) showDbg(); });
+window.addEventListener('unhandledrejection', function (e) { dbg('وعد مرفوض: ' + ((e.reason && (e.reason.message || e.reason.code)) || e.reason)); });
 window.addEventListener('fb-ready', function () { dbg('ملف fb-backend اتحمّل وجاهز'); });
 dbg('app.html اتحمّل');
-setTimeout(function () { if (document.querySelector('.busy') || S.view === 'boot' || !window.FB) showDbg(); }, 12000);
+setTimeout(function () { if (S.view === 'boot' || !window.FB) showDbg(); else if (document.querySelector('.busy')) toast('الإنترنت بطيء، استنى لحظة…'); }, 15000);
+if (/[?&]debug=1/.test(location.search)) setTimeout(showDbg, 500);
 var S = { session: LS.get('session'), me: null, dash: null, view: 'boot', pump: 0, pv: null, login: { role: 'operator', name: '', email: '' }, cred: null, users: null, usersTab: 'operators', edit: null, shift: null, lv: null, adminMails: null };
 var app = document.getElementById('app');
 
@@ -515,7 +521,7 @@ function top(title, back) {
   return '<div class="top">' + (back ? '<button class="iconbtn" data-act="' + back + '" aria-label="رجوع">' + ic('back') + '</button>' : '') + '<h1>' + title + '</h1></div>';
 }
 function render() {
-  var v = S.view, f = { boot: vBoot, offline: vOffline, login: vLogin, pending: vPending, rejected: vRejected, deleted: vDeleted, reauth: vReauth, pumps: vPumps, pump: vPump, therm: vTherm, thermPump: vThermPump, alarms: vAlarms, hub: vHub, shift: vShift, levels: vLevels, admin: vAdmin, requests: vRequests, users: vUsers, maint: vMaint, maintPump: vMaintPump, viewer: vViewer, dailyRep: vDailyRep, log: vLog, edit: vEdit, pw: vPw }[v];
+  var v = S.view, f = { boot: vBoot, offline: vOffline, login: vLogin, pending: vPending, rejected: vRejected, deleted: vDeleted, reauth: vReauth, pumps: vPumps, pump: vPump, therm: vTherm, thermPump: vThermPump, alarms: vAlarms, hub: vHub, shift: vShift, levels: vLevels, admin: vAdmin, requests: vRequests, users: vUsers, maint: vMaint, maintPump: vMaintPump, maintSec: vMaintSec, maintLog: vMaintLog, viewer: vViewer, dailyRep: vDailyRep, log: vLog, edit: vEdit, pw: vPw }[v];
   app.innerHTML = f ? f() : '';
   if (v === 'login') initGoogle(0);
   if (v === 'pump') bindHold();
@@ -532,7 +538,7 @@ function brand() { return (CFG.SCRIPT_URL === 'DEMO' ? '<div class="banner" styl
 function vLogin() {
   var L = S.login, adm = L.role === 'admin';
   return '<div class="screen"><div class="card" style="flex:1;display:flex;flex-direction:column">' + brand() +
-    '<div class="seg"><button class="' + (L.role === 'operator' ? 'on' : '') + '" data-act="role" data-v="operator">مشغل</button><button class="' + (adm ? 'on' : '') + '" data-act="role" data-v="admin">مسؤول</button><button class="' + (L.role === 'viewer' ? 'on' : '') + '" data-act="role" data-v="viewer">إداري</button></div>' + (adm ? '' : '<p class="hint" style="margin:0 0 6px">نوع الحساب الفعلي بيتحدد لما المسؤول يوافق على طلبك.</p>') +
+    '<div class="seg seg3"><button class="' + (L.role === 'operator' ? 'on' : '') + '" data-act="role" data-v="operator">مشغل</button><button class="' + (adm ? 'on' : '') + '" data-act="role" data-v="admin">مهندس</button><button class="' + (L.role === 'viewer' ? 'on' : '') + '" data-act="role" data-v="viewer">متابعة</button></div>' + (adm ? '' : '<p class="hint" style="margin:0 0 6px">نوع الحساب الفعلي بيتحدد لما المسؤول يوافق على طلبك.</p>') +
     '<label for="f-name">الاسم الثنائي</label><input id="f-name" type="text" autocomplete="name" value="' + h(L.name) + '">' +
     '<div id="gbtn" class="gbtn"></div>' + (L.email ? '<div class="emailchip">' + h(L.email) + '</div>' : '') +
     (adm ? '<label for="f-pw">كلمة سر المسؤولين</label><input id="f-pw" type="password" autocomplete="current-password">' : '') +
@@ -599,7 +605,7 @@ function vPump() {
     '<label for="f-valve">نسبة فتح المحبس (%)</label>' +
     '<input id="f-valve" type="text" inputmode="decimal" autocomplete="off" dir="ltr" style="text-align:right" ' + ' value="' + h(pv.valve) + '">' +
     '<div class="fmsg' + (vm.bad ? ' bad' : '') + '" id="vmsg">' + fmsgHtml(vm) + '</div>' +
-    (S.me && S.me.role === 'admin' && !run ? '<button class="btn" style="margin-top:14px" data-act="pumpMaintToggle">' + (p.maintenance ? 'إنهاء الصيانة' : 'تحويل لتحت الصيانة') + '</button>' : '') + '<button class="btn sm" style="margin-top:10px" data-act="maintWinHist" data-n="' + S.pump + '">سجل الصيانة</button>' +
+    (S.me && S.me.role === 'admin' && !run ? '<button class="btn" style="margin-top:14px" data-act="pumpMaintToggle">' + (p.maintenance ? 'إنهاء الصيانة' : 'تحويل لتحت الصيانة') + '</button>' : '') + 
     '<div class="sp"></div><button class="btn ' + (canSave ? 'primary' : 'off') + '" id="savebtn" data-act="savePump" style="margin-top:22px">حفظ</button></div></div>';
 }
 
@@ -678,23 +684,62 @@ function vMaint() {
   }).join('');
   return '<div class="screen">' + hdr + '<div class="grid2">' + cards + '</div><p class="hint">اضغط على المضخة لفتح خطة صيانتها. الحالة محسوبة من ساعات التشغيل المسجّلة.</p></div>';
 }
+var MT_LBL = { daily: 'الصيانة اليومية', weekly: 'الصيانة الأسبوعية', monthly: 'الصيانة الشهرية', quarterly: 'الصيانة كل 3 أشهر', semiannual: 'الصيانة كل 6 أشهر', hours: 'الصيانة حسب ساعات التشغيل', asNeeded: 'الصيانة عند الحاجة' };
+var MT_ST = { done: 'تم التنفيذ', not_done: 'لم يتم التنفيذ', follow_up: 'يحتاج إلى متابعة' }, MT_STC = { done: 'ok', not_done: 'bad', follow_up: 'warn' };
+function mtChips(c, asNeeded) {
+  if (asNeeded) return '<span class="chip mut">عند الحاجة</span>' + (c.follow ? '<span class="chip warn">متابعة ' + c.follow + '</span>' : '');
+  return '<span class="chip ' + (c.overdue ? 'bad' : 'mut') + '">متأخرة ' + c.overdue + '</span><span class="chip ' + (c.due ? 'warn' : 'mut') + '">مستحقة ' + c.due + '</span><span class="chip ' + (c.done ? 'ok' : 'mut') + '">منفذة ' + c.done + '</span>' + (c.follow ? '<span class="chip warn">متابعة ' + c.follow + '</span>' : '');
+}
 function vMaintPump() {
   var M = S.mp, hdr = top(M.pump ? 'صيانة مضخة ' + M.pump : 'صيانة معدات المحطة', 'toMaint');
   if (!M.st) return '<div class="screen">' + hdr + '<p class="hint">جاري التحميل…</p></div>';
-  var st = M.st, adm = S.me && S.me.role === 'admin', LV = { green: ['ok', 'تم'], yellow: ['warn', 'اقترب'], red: ['bad', 'مستحق'], gray: ['mut', 'عند الحاجة'] };
+  var st = M.st, adm = S.me && S.me.role === 'admin';
   var info = M.pump ? '<div class="stat"><small>إجمالي ساعات التشغيل المسجّلة</small><b>' + (st.totalHM || hm(st.totalHours)) + ' <span>ساعة:دقيقة</span></b></div>' : '';
   if (M.pump && st.status === 'maintenance') info += maintCard(st.maintSince, st.maintReason, '');
   var ab = '';
   if (adm && M.pump) ab = '<div class="grid2" style="margin:10px 0 0"><button class="btn sm" data-act="mtBase">الرصيد الافتتاحي (' + (st.baseHM || hm(st.baseHours)) + ' س)</button>' +
     (st.status === 'running' ? '<button class="btn sm off" data-act="mtNeedStop">تحت الصيانة</button>' : '<button class="btn sm" data-act="pumpMaintToggle">' + (st.status === 'maintenance' ? 'إنهاء الصيانة' : 'تحويل لتحت الصيانة') + '</button>') + '</div>';
-  var secs = st.sections.map(function (s) {
-    return '<div style="display:flex;justify-content:space-between;align-items:center"><p class="msec">' + h(s.label) + '</p><button class="btn sm" style="min-height:30px;font-size:12px;margin-top:14px" data-act="mtAll" data-p="' + s.period + '">تحديد الكل</button></div>' + s.items.map(function (i) {
-      var l = LV[i.level] || LV.gray;
-      return '<label class="mi"><input type="checkbox" data-act="mtSel" data-id="' + h(i.id) + '" data-p="' + s.period + '"' + (M.sel[i.id] ? ' checked' : '') + '><div class="mt">' + h(i.title) + '<small>' + h(i.eqName) + ' · ' + mtInfo(i) + (i.note ? ' · ' + h(i.note) : '') + '</small></div><span class="chip ' + l[0] + '">' + l[1] + '</span></label>';
-    }).join('');
+  var menu = st.sections.map(function (s) {
+    var c = s.count || {}, hot = c.overdue ? 'var(--bad)' : c.due ? 'var(--warn)' : '';
+    return '<button class="mrow" data-act="mtSec" data-p="' + s.period + '"' + (hot ? ' style="border-color:' + hot + '"' : '') + '><div class="row"><b>' + (MT_LBL[s.period] || h(s.label)) + '</b><span class="mut">' + s.items.length + ' بند ‹</span></div><div class="mcs">' + mtChips(c, s.period === 'asNeeded') + '</div></button>';
   }).join('');
-  var n = Object.keys(M.sel).filter(function (k) { return M.sel[k]; }).length;
-  return '<div class="screen">' + hdr + info + ab + secs + '<button class="btn primary" style="margin-top:20px" data-act="mtRecord">تسجيل تنفيذ المحدد (<span id="mtcnt">' + n + '</span>)</button><button class="btn" style="margin-top:10px" data-act="mtHistory">سجل الصيانة</button>' + (M.pump ? '<button class="btn" style="margin-top:10px" data-act="maintWinHist" data-n="' + M.pump + '">سجل دخول وخروج الصيانة</button>' : '') + '</div>';
+  return '<div class="screen">' + hdr + info + ab + '<p class="msec">اختار نوع الصيانة</p>' + menu +
+    '<button class="mrow" data-act="mtLogOpen"><div class="row"><b>سجل الصيانة</b><span class="mut">كل الأعمال المسجّلة ‹</span></div></button>' +
+    (M.pump ? '<button class="btn sm" style="margin-top:14px;width:100%" data-act="maintWinHist" data-n="' + M.pump + '">سجل دخول وخروج المضخة للصيانة (أعطال)</button><p class="hint" style="margin-top:6px">سجل الصيانة الدورية منفصل عن سجل دخول المضخة للصيانة بسبب عطل.</p>' : '') + '</div>';
+}
+function mtNow() { var n = cairoParts(Date.now()); return n.y + '-' + pad(n.m) + '-' + pad(n.d) + 'T' + pad(n.H) + ':' + pad(n.M); }
+function vMaintSec() {
+  var M = S.mp, st = M.st; if (!st) return '<div class="screen">' + top('الصيانة', 'mtMenu') + '<p class="hint">جاري التحميل…</p></div>';
+  var sec = st.sections.filter(function (x) { return x.period === M.sec; })[0];
+  if (!sec) return '<div class="screen">' + top('الصيانة', 'mtMenu') + '<p class="hint">لا توجد بنود.</p></div>';
+  var LV = { green: ['ok', 'تم'], yellow: ['warn', 'مستحق'], red: ['bad', 'متأخر'], gray: ['mut', 'عند الحاجة'] }, ent = M.ent || (M.ent = {}), nowv = mtNow();
+  var items = sec.items.map(function (i) {
+    var l = LV[i.level] || LV.gray, e = ent[i.id] || {};
+    var flag = i.flag ? '<span class="chip ' + MT_STC[i.flag] + '" style="margin-inline-start:6px">' + MT_ST[i.flag] + (i.flagAt ? ' · ' + fD(i.flagAt) : '') + '</span>' : '';
+    return '<div class="mitem"><div class="mt2"><div class="mt">' + h(i.title) + '<small>' + h(i.eqName) + ' · ' + mtInfo(i) + (i.note ? ' · ' + h(i.note) : '') + '</small>' + flag + (i.flagNote ? '<small>ملاحظة المتابعة: ' + h(i.flagNote) + '</small>' : '') + '</div><span class="chip ' + l[0] + '">' + l[1] + '</span></div>' +
+      '<div class="stb">' + ['done', 'not_done', 'follow_up'].map(function (k) { return '<button class="' + k + (e.status === k ? ' on' : '') + '" data-act="mtSet" data-id="' + h(i.id) + '" data-s="' + k + '">' + MT_ST[k] + '</button>'; }).join('') + '</div>' +
+      (i.records === 'value' ? '<input type="text" inputmode="decimal" dir="ltr" style="text-align:right;margin-top:8px" placeholder="القيمة المقاسة" data-mtv="' + h(i.id) + '" value="' + h(e.value || '') + '">' : '') +
+      '<input type="text" style="margin-top:8px" placeholder="ملاحظات (اختياري)" data-mtn="' + h(i.id) + '" value="' + h(e.note || '') + '"></div>';
+  }).join('');
+  var n = Object.keys(ent).filter(function (k) { return ent[k] && ent[k].status; }).length;
+  return '<div class="screen">' + top((MT_LBL[sec.period] || sec.label) + (M.pump ? ' – مضخة ' + M.pump : ' – المحطة'), 'mtMenu') +
+    (sec.period === 'asNeeded' ? '' : '<div class="mcs" style="margin-bottom:10px">' + mtChips(sec.count || {}, false) + '</div>') +
+    '<label>تاريخ ووقت التنفيذ</label><input type="datetime-local" id="mt-at" value="' + h(M.at || nowv) + '" max="' + nowv + '">' +
+    '<p class="hint" style="margin:6px 0 10px">اختار حالة كل بند نفذته، ولا يُسجَّل أي بند إلا بعد ما تضغط «تأكيد».</p>' + items +
+    '<button class="btn primary" style="margin-top:14px" data-act="mtRecord">تأكيد تسجيل التنفيذ (<span id="mtcnt">' + n + '</span>)</button></div>';
+}
+function isoDay(ms) { var n = cairoParts(ms); return n.y + '-' + pad(n.m) + '-' + pad(n.d); }
+function vMaintLog() {
+  var M = S.mp, L = M.lg, st = M.st, secs = (st && st.sections || []).map(function (x) { return '<option value="' + x.period + '"' + (L.period === x.period ? ' selected' : '') + '>' + (MT_LBL[x.period] || h(x.label)) + '</option>'; }).join('');
+  var list = L.items ? (L.items.length ? L.items.map(function (x, i) {
+    return '<button class="mrow" data-act="mtLogItem" data-i="' + i + '"><div class="row"><b style="font-size:14px">' + h(x.title) + '</b><span class="chip ' + MT_STC[x.status] + '">' + h(x.statusLabel) + '</span></div><small style="display:block;color:var(--tx2);font-size:12px;margin-top:4px">' + h(x.date) + ' ' + h(x.time) + ' · ' + h(x.periodLabel) + ' · ' + h(x.by || '') + '</small></button>';
+  }).join('') : '<p class="hint">لا توجد أعمال صيانة مسجّلة في هذه الفترة.</p>') : '<p class="hint">جاري التحميل…</p>';
+  return '<div class="screen">' + top('سجل صيانة ' + (M.pump ? 'مضخة ' + M.pump : 'المحطة'), 'mtMenu') +
+    '<label>نوع الصيانة</label><select id="lg-p"><option value="">الكل</option>' + secs + '</select>' +
+    '<div class="grid2"><div><label>من تاريخ</label><input type="date" id="lg-from" value="' + h(L.from) + '" max="' + isoDay(Date.now()) + '"></div><div><label>إلى تاريخ</label><input type="date" id="lg-to" value="' + h(L.to) + '" max="' + isoDay(Date.now()) + '"></div></div>' +
+    '<button class="btn sm" style="margin:10px 0" data-act="mtLogGo">عرض</button>' +
+    (L.items ? '<p class="hint" style="margin:0 0 8px">' + L.total + ' عملية · الأحدث أولاً' + (L.capped ? ' · ضيّق الفترة لو محتاج أقدم' : '') + '</p>' : '') + list +
+    '<p class="hint" style="margin-top:10px">ده سجل الصيانة الدورية فقط. دخول المضخة للصيانة بسبب عطل له سجل منفصل.</p></div>';
 }
 function mtLoad(force) {
   var M = S.mp; if (!M) return Promise.resolve();
@@ -850,7 +895,7 @@ function doPumpEvent(kind, at) {
 /* ---------- الأفعال ---------- */
 function refreshUsers() { return api('listUsers').then(function (r) { if (r.ok) { S.users = r; S.pendingCount = r.pending.length; } return r; }); }
 var actions = {
-  fbLogin: function () { dbg('ضغط دخول بجوجل، FB=' + !!window.FB); busy(true, window.FB ? 'لحظة…' : 'جاري تحميل ملفات التطبيق… ممكن ياخد دقيقة لو النت ضعيف'); var go = function () { busy(true, 'لحظة…'); window.FB.signIn().then(function (r) { dbg('نتيجة الدخول: ' + (r.ok ? 'تمام' : r.error)); busy(false); if (!r.ok) return setErr(r.error); onCred({ credential: 'fb' }); }); }; if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true }); },
+  fbLogin: function () { dbg('ضغط دخول بجوجل، FB=' + !!window.FB); if (!window.FB) { toast('التطبيق لسه بيتحمّل… استنى ثواني واضغط تاني'); return; } busy(true, 'لحظة…'); var go = function () { busy(true, 'لحظة…'); window.FB.signIn().then(function (r) { dbg('نتيجة الدخول: ' + (r.ok ? 'تمام' : r.error)); busy(false); if (!r.ok) return setErr(r.error); if (r.redirecting) return; onCred({ credential: 'fb' }); }); }; go(); },
   demoLogin: function () {
     syncLoginFields();
     api('login', { idToken: 'demo' }).then(function (res) {
@@ -946,9 +991,14 @@ var actions = {
   },
   notifToggle: function () {
     var n = notifState();
-    if (n.on) { LS.set('fq-notif', '0'); return render(); }
-    if (Notification.permission === 'denied') { notice('الإشعارات متقفولة للتطبيق في إعدادات الموبايل. افتح إعدادات Chrome ثم إعدادات الموقع ثم الإشعارات واسمح لهذا الموقع، وبعدها اضغط تفعيل تاني.'); return; }
-    Notification.requestPermission().then(function (p) { if (p === 'granted') { LS.set('fq-notif', '1'); toast('تم تفعيل التنبيهات'); notify('test|' + Date.now(), 'محطة 5', 'التنبيهات شغالة. ده إشعار تجريبي.'); notifTick(); } else notice('لم يتم السماح بالإشعارات. التطبيق يشتغل عادي من غيرها.'); render(); });
+    if (n.on) { LS.set('fq-push', '0'); toast('تم إيقاف التنبيهات على الجهاز ده'); return render(); }
+    if (n.needInstall) { notice('على الآيفون: افتح الموقع من Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وبعدها افتح التطبيق من الأيقونة وفعّل التنبيهات من هنا.'); return; }
+    if (n.perm === 'denied') { notice('الإشعارات متقفولة للتطبيق في إعدادات الموبايل. افتح إعدادات Chrome ثم إعدادات الموقع ثم الإشعارات واسمح لهذا الموقع، وبعدها اضغط تفعيل تاني.'); return; }
+    toast('جاري تفعيل التنبيهات…');
+    api('pushEnable').then(function (r) {
+      if (r && r.ok) { LS.set('fq-push', '1'); toast('تم تفعيل التنبيهات ✓'); } else notice(h((r && r.error) || 'تعذّر تفعيل التنبيهات.'));
+      render();
+    });
   },
   amAdd: function () { var e = (document.getElementById('am-email').value || '').trim(); if (!e) return; api('adminMails', { op: 'add', email: e }).then(function (r) { if (!r.ok) return notice(h(r.error)); S.adminMails = r.emails; render(); }); },
   amDel: function (t) { api('adminMails', { op: 'remove', email: t.dataset.e }).then(function (r) { if (!r.ok) return notice(h(r.error)); S.adminMails = r.emails; render(); }); },
@@ -1055,45 +1105,58 @@ var actions = {
   },
   openDrive: function () { toast('جاري فتح الدرايف…'); api('driveLinks').then(function (r) { if (!r.ok) return notice(h(r.error)); window.open(r.month, '_blank'); }); },
   toMaint: function () { S.mt = null; go('maint'); api('maintOverview').then(function (r) { if (!r.ok) { S.mt = []; if (S.view === 'maint') render(); return notice(h(r.error)); } S.mt = r.list; if (S.view === 'maint') render(); }); },
-  maintOpen: function (t) { S.pump = Number(t.dataset.n); S.mp = { pump: S.pump, st: null, sel: {} }; go('maintPump'); mtLoad(); },
-  mtSel: function (t) { S.mp.sel[t.dataset.id] = t.checked; var c = document.getElementById('mtcnt'); if (c) c.textContent = Object.keys(S.mp.sel).filter(function (k) { return S.mp.sel[k]; }).length; },
-  mtAll: function (t) {
-    var bs = document.querySelectorAll('input[data-act="mtSel"][data-p="' + t.dataset.p + '"]'), all = true; bs.forEach(function (b) { if (!b.checked) all = false; });
-    bs.forEach(function (b) { b.checked = !all; S.mp.sel[b.dataset.id] = !all; });
-    var c = document.getElementById('mtcnt'); if (c) c.textContent = Object.keys(S.mp.sel).filter(function (k) { return S.mp.sel[k]; }).length;
+  maintOpen: function (t) { S.pump = Number(t.dataset.n); S.mp = { pump: S.pump, st: null, sec: '', ent: {}, at: '', lg: null }; go('maintPump'); mtLoad(); },
+  mtMenu: function () { S.mp.ent = {}; S.mp.at = ''; go('maintPump'); mtLoad(true); },
+  mtSec: function (t) { S.mp.sec = t.dataset.p; S.mp.ent = {}; S.mp.at = ''; go('maintSec'); },
+  mtSet: function (t) {
+    var M = S.mp, id = t.dataset.id, k = t.dataset.s, e = M.ent[id] || (M.ent[id] = {});
+    e.status = e.status === k ? '' : k;
+    t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === e.status); });
+    var c = document.getElementById('mtcnt'); if (c) c.textContent = Object.keys(M.ent).filter(function (x) { return M.ent[x] && M.ent[x].status; }).length;
   },
   mtNeedStop: function () { notice('افصل المضخة الأول من شاشة المضخات، وبعدها حوّلها لتحت الصيانة.'); },
   mtRecord: function () {
-    var M = S.mp, ids = Object.keys(M.sel).filter(function (k) { return M.sel[k]; });
-    if (!ids.length) return toast('اختار بند واحد على الأقل');
-    var items = []; M.st.sections.forEach(function (s) { s.items.forEach(function (i) { if (M.sel[i.id]) items.push(i); }); });
-    var n = cairoParts(Date.now()), dv = n.y + '-' + pad(n.m) + '-' + pad(n.d) + 'T' + pad(n.H) + ':' + pad(n.M);
-    var vals = items.filter(function (i) { return i.records === 'value'; }).map(function (i) { return '<label>' + h(i.title) + ' (القيمة المقاسة)</label><input type="text" inputmode="decimal" dir="ltr" style="text-align:right" data-v="' + h(i.id) + '">'; }).join('');
-    var d = modal('<div class="msg"><b>تسجيل تنفيذ ' + items.length + ' بند</b></div><div style="max-height:26vh;overflow:auto;border:.5px solid var(--bd);border-radius:12px;padding:8px 12px;margin-bottom:6px;font-size:13px">' + items.map(function (i) { return '<div style="padding:3px 0">• ' + h(i.title) + ' <small style="color:var(--tx2)">(' + h(i.eqName) + ')</small></div>'; }).join('') + '</div>' +
-      '<label>تاريخ ووقت التنفيذ (حدده بنفسك)</label><input type="datetime-local" id="mt-at" value="' + dv + '" max="' + dv + '">' + vals +
-      '<label>الوصف (إيه اللي اتعمل)</label><input type="text" id="mt-desc"><label>قطع أو زيت مستخدم (اختياري)</label><input type="text" id="mt-parts"><label>ملاحظات (اختياري)</label><input type="text" id="mt-notes">' +
+    var M = S.mp, sec = M.st.sections.filter(function (x) { return x.period === M.sec; })[0], list = [];
+    var atEl = document.getElementById('mt-at'), m = atEl && /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(atEl.value);
+    if (!m) return toast('اكتب تاريخ ووقت التنفيذ');
+    var at = cairoToMs(+m[1], +m[2], +m[3], +m[4], +m[5]); if (at > Date.now() + 60000) return toast('التاريخ لا يمكن أن يكون في المستقبل');
+    M.at = atEl.value;
+    sec.items.forEach(function (i) { var e = M.ent[i.id]; if (e && e.status) list.push({ item: i, e: e }); });
+    if (!list.length) return toast('اختار حالة بند واحد على الأقل');
+    var miss = list.filter(function (x) { return x.item.records === 'value' && x.e.status === 'done' && !normNum(x.e.value || ''); });
+    if (miss.length) return notice('اكتب القيمة المقاسة للبند: <b>' + h(miss[0].item.title) + '</b>');
+    var d = modal('<div class="msg"><b>تأكيد تسجيل ' + list.length + ' بند</b><br><small style="color:var(--tx2)">' + (MT_LBL[M.sec] || '') + (M.pump ? ' – مضخة ' + M.pump : ' – المحطة') + ' · ' + h(atEl.value.replace('T', ' ')) + ' · ' + h((S.me && S.me.name) || '') + '</small></div>' +
+      '<div style="max-height:38vh;overflow:auto;border:.5px solid var(--bd);border-radius:12px;padding:8px 12px;margin-bottom:6px;font-size:13px">' + list.map(function (x) { return '<div style="padding:4px 0">• ' + h(x.item.title) + ' <span class="chip ' + MT_STC[x.e.status] + '">' + MT_ST[x.e.status] + '</span>' + (x.e.note ? '<small style="display:block;color:var(--tx2)">' + h(x.e.note) + '</small>' : '') + '</div>'; }).join('') + '</div>' +
       '<div class="err" id="mt-err"></div><div class="grid2 stk"><button class="btn primary" data-m="save">تأكيد التنفيذ</button><button class="btn" data-m="no">إلغاء</button></div>');
     d.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'no') return d.remove();
-      var err = d.querySelector('#mt-err'), m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(d.querySelector('#mt-at').value);
-      if (!m) { err.textContent = 'اكتب التاريخ والوقت.'; return; }
-      var at = cairoToMs(+m[1], +m[2], +m[3], +m[4], +m[5]); if (at > Date.now() + 60000) { err.textContent = 'التاريخ لا يمكن أن يكون في المستقبل.'; return; }
-      var values = {}, bad = false; d.querySelectorAll('[data-v]').forEach(function (x) { var v = normNum(x.value); if (!v) bad = true; values[x.dataset.v] = v; });
-      if (bad) { err.textContent = 'اكتب القيمة المقاسة لكل بند فيه قيمة.'; return; }
       if (S.fly) return; progress(true);
-      api('maintDone', { pump: M.pump, items: ids, doneAt: at, description: d.querySelector('#mt-desc').value.trim(), parts: d.querySelector('#mt-parts').value.trim(), notes: d.querySelector('#mt-notes').value.trim(), values: values }).then(function (r) {
-        progress(false); if (!r.ok) { err.textContent = r.error; return; }
-        d.remove(); M.st = r; M.sel = {}; if (S.view === 'maintPump') render(); toast('تم تسجيل الصيانة');
+      api('maintDone', { pump: M.pump, doneAt: at, entries: list.map(function (x) { return { id: x.item.id, status: x.e.status, note: (x.e.note || '').trim(), value: x.e.value ? normNum(x.e.value) : '' }; }) }).then(function (r) {
+        progress(false); if (!r.ok) { d.querySelector('#mt-err').textContent = r.error; return; }
+        d.remove(); M.st = r; M.ent = {}; if (S.view === 'maintSec') render(); toast('تم تسجيل الصيانة');
       });
     });
   },
-  mtHistory: function () {
-    busy(true); api('maintLogs', { pump: S.mp.pump }).then(function (r) {
-      busy(false); if (!r.ok) return notice(h(r.error));
-      var l = r.items.map(function (x) { return '<div style="padding:10px 0;border-bottom:.5px solid var(--bd)"><b style="font-size:14px">' + h(x.title) + '</b><small style="display:block;color:var(--tx2);font-size:12px">' + h(x.eq) + ' · ' + h(x.at) + ' · ' + h(x.by) + (x.hours ? ' · عند ' + x.hours + ' ساعة تشغيل' : '') + '</small>' + (x.description ? '<div style="font-size:13px;margin-top:3px">' + h(x.description) + '</div>' : '') + (x.parts ? '<div style="font-size:13px;color:var(--tx2)">قطع: ' + h(x.parts) + '</div>' : '') + (x.notes ? '<div style="font-size:13px;color:var(--tx2)">ملاحظات: ' + h(x.notes) + '</div>' : '') + '</div>'; }).join('');
-      var d = modal('<div class="msg"><b>سجل الصيانة</b></div><div style="max-height:60vh;overflow:auto">' + (l || '<p class="hint">لا يوجد تسجيلات.</p>') + '</div><button class="btn" data-m="x" style="margin-top:12px">إغلاق</button>');
-      d.addEventListener('click', function (e) { if (e.target.closest('[data-m]')) d.remove(); });
+  mtLogOpen: function () {
+    var M = S.mp; M.lg = { period: '', from: isoDay(Date.now() - 30 * 86400000), to: isoDay(Date.now()), items: null, total: 0, capped: false }; go('maintLog'); actions.mtLogGo();
+  },
+  mtLogGo: function () {
+    var M = S.mp, L = M.lg, p = document.getElementById('lg-p'), f = document.getElementById('lg-from'), t = document.getElementById('lg-to');
+    if (p) L.period = p.value; if (f && f.value) L.from = f.value; if (t && t.value) L.to = t.value;
+    L.items = null; if (S.view === 'maintLog') render();
+    api('maintLogs', { pump: M.pump, period: L.period, from: L.from, to: L.to }).then(function (r) {
+      if (!r.ok) { L.items = []; if (S.view === 'maintLog') render(); return notice(h(r.error)); }
+      L.items = r.items; L.total = r.total; L.capped = r.capped; if (S.view === 'maintLog') render();
     });
+  },
+  mtLogItem: function (t) {
+    var x = S.mp.lg.items[Number(t.dataset.i)]; if (!x) return;
+    function ln(k, v) { return v ? '<div style="padding:6px 0;border-bottom:.5px solid var(--bd)"><small style="color:var(--tx2)">' + k + '</small><div>' + h(v) + '</div></div>' : ''; }
+    var d = modal('<div class="msg"><b>' + h(x.title) + '</b></div><div style="max-height:56vh;overflow:auto;text-align:right">' +
+      ln('المضخة', S.mp.pump ? 'مضخة ' + S.mp.pump : 'معدات المحطة') + ln('نوع الصيانة', x.periodLabel) + ln('المعدة', x.eq) + ln('حالة التنفيذ', x.statusLabel) + ln('تاريخ التنفيذ', x.date) + ln('وقت التنفيذ', x.time) + ln('اسم المنفذ', x.by) +
+      ln('وصف العمل / الملاحظات', x.description) + ln('القيمة المقاسة', x.value) + ln('قطع أو زيت', x.parts) + ln('ساعات تشغيل المضخة عند التنفيذ', x.hoursHM && S.mp.pump ? x.hoursHM + ' ساعة:دقيقة' : '') + ln('وقت حفظ السجل', x.savedAt) +
+      '</div><button class="btn" data-m="x" style="margin-top:12px">إغلاق</button>');
+    d.addEventListener('click', function (e) { if (e.target.closest('[data-m]')) d.remove(); });
   },
   mtBase: function () {
     var d = modal('<div class="msg"><b>الرصيد الافتتاحي لساعات التشغيل</b><br><small style="color:var(--tx2)">ساعات تشغيل المضخة قبل ما نبدأ نسجّل في التطبيق. بتتجمع مع الساعات المسجّلة، ومش بتتصفّر أبداً.</small></div><label>الساعات (مثال 120 أو 120:30)</label><input type="text" inputmode="decimal" dir="ltr" style="text-align:right" id="mt-base" value="' + h(S.mp.st.baseHours) + '"><div class="err" id="mt-err"></div><div class="grid2" style="margin-top:10px"><button class="btn primary" data-m="save">حفظ</button><button class="btn" data-m="no">إلغاء</button></div>');
@@ -1171,7 +1234,7 @@ function vHub() {
     '<button class="tile" data-act="toTherm"><span class="ico">' + ic('hour', 24) + '</span><span class="t">درجات الحرارة والاهتزازات والتيار<small>كل ساعتين · المضخات الشغالة</small></span></button>' +
     '<button class="tile" data-act="toMaint"><span class="ico">' + ic('hist', 24) + '</span><span class="t">الصيانة الميكانيكية<small>الخطة وساعات التشغيل وتسجيل التنفيذ</small></span></button>' +
     (adm ? '<button class="tile" data-act="toAlarms"><span class="ico">' + ic('alert', 24) + '</span><span class="t">سجل الإنذارات<small>حرارة واهتزاز وتيار</small></span></button>' : '') + '</div>' +
-    '<div class="sp"></div>' + (nt.supported ? '<div class="crewbar" style="margin-top:16px"><span>تنبيهات المواعيد<br><small style="color:var(--tx2)">بتشتغل والتطبيق مفتوح أو في الخلفية، ومش مضمونة لو اتقفل.</small></span><button class="btn sm" data-act="notifToggle">' + (nt.on ? 'إيقاف' : 'تفعيل') + '</button></div>' : '') +
+    '<div class="sp"></div>' + (crewOk() || adm ? '<div class="crewbar" style="margin-top:16px' + (nt.on ? '' : ';border:1px solid var(--bad,#e5484d)') + '"><span>تنبيهات المواعيد' + (nt.on ? ' <b style="color:var(--ok,#2ea043)">· مفعّلة</b>' : ' <b style="color:var(--bad,#e5484d)">· غير مفعّلة</b>') + '<br><small style="color:var(--tx2)">' + (nt.needInstall ? 'على الآيفون لازم تثبّت التطبيق على الشاشة الرئيسية الأول (مشاركة ثم إضافة إلى الشاشة الرئيسية).' : nt.on ? 'بتوصلك من السيرفر حتى لو التطبيق مقفول.' : 'فعّلها عشان توصلك مواعيد التسجيل حتى لو التطبيق مقفول.') + '</small></span><button class="btn sm" data-act="notifToggle">' + (nt.on ? 'إيقاف' : 'تفعيل الآن') + '</button></div>' : '') +
     (adm ? '' : '<button class="btn sm" style="align-self:center;margin-top:14px" data-act="logout">تسجيل خروج</button>') + '</div>';
 }
 
@@ -1284,7 +1347,12 @@ function lvImage(rec) {
 }
 
 /* ---------- تنبيهات المواعيد (أفضل جهد: بتشتغل والتطبيق شغال، ومش مضمونة لو اتقفل) ---------- */
-function notifState() { var sup = typeof Notification !== 'undefined' && 'serviceWorker' in navigator; return { supported: sup, on: sup && Notification.permission === 'granted' && LS.get('fq-notif') === '1' }; }
+function notifState() {
+  var sup = typeof Notification !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
+  var perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  return { supported: sup, perm: perm, ios: ios, standalone: standalone, needInstall: ios && !standalone, on: sup && perm === 'granted' && LS.get('fq-push') === '1' };
+}
 function notify(tag, title, body) {
   var seen = {}; try { seen = JSON.parse(LS.get('fq-notif-seen') || '{}'); } catch (e) { /* ignore */ }
   if (seen[tag]) return; seen[tag] = 1; var ks = Object.keys(seen); if (ks.length > 40) delete seen[ks[0]]; try { LS.set('fq-notif-seen', JSON.stringify(seen)); } catch (e) { /* ignore */ }
@@ -1292,7 +1360,7 @@ function notify(tag, title, body) {
   navigator.serviceWorker.ready.then(function (r) { r.showNotification(title, opt); }).catch(function () { try { new Notification(title, opt); } catch (e) { /* ignore */ } });
 }
 function notifTick() {
-  if (!notifState().on || !S.me || (S.me.role !== 'admin' && !crewOk())) return;
+  if (notifState().on || typeof Notification === 'undefined' || Notification.permission !== 'granted' || !S.me || (S.me.role !== 'admin' && !crewOk())) return;
   var p = cairoParts(Date.now()), day = p.y + '-' + p.m + '-' + p.d;
   if (p.M >= 10) return; /* أول 10 دقايق من كل ساعة بس */
   notify('lv|' + day + '|' + p.H, 'المناسيب والجهود', 'موعد تحديث المناسيب والجهود (كل ساعة).');
@@ -1300,6 +1368,16 @@ function notifTick() {
   if (p.H % 4 === 0) notify('sl|' + day + '|' + p.H, 'قراءات المضخات', 'موعد تسجيل التصرف وفتح المحبس (كل 4 ساعات). سجّل قراءة كل مضخة شغالة.');
 }
 setInterval(notifTick, 30000);
+/* تفعيل إجباري للتنبيهات: بعد الدخول يظهر طلب التفعيل مرة كل جلسة لحد ما يتفعّل، وفي الشاشة الرئيسية شريط أحمر دايم لو لسه مش مفعّلة */
+var pushAsked = false;
+setInterval(function () {
+  if (!S.me || S.view !== 'hub' || S.me.status !== 'approved' || (S.me.role !== 'admin' && S.me.role !== 'operator')) return;
+  var n = notifState();
+  if (n.on) { if (!pushAsked && !sessionStorage.getItem('fq-push-sync')) { try { sessionStorage.setItem('fq-push-sync', '1'); } catch (e) { /* ignore */ } api('pushEnable'); } return; } /* تجديد التصريح بصمت */
+  if (pushAsked || !n.supported || n.perm === 'denied' || document.querySelector('.ov')) return;
+  pushAsked = true;
+  ask('<b>تفعيل التنبيهات مطلوب</b><br>عشان توصلك مواعيد تسجيل المناسيب والحرارة والتصرف حتى لو التطبيق مقفول، لازم تفعّل التنبيهات على جهازك.' + (n.needInstall ? '<br><small>على الآيفون: ثبّت التطبيق الأول من Safari (مشاركة ← إضافة إلى الشاشة الرئيسية) وافتحه من الأيقونة.</small>' : ''), 'تفعيل الآن', 'لاحقاً').then(function (y) { if (y) actions.notifToggle(); });
+}, 4000);
 
 
 function lvRead() {
@@ -1401,6 +1479,7 @@ document.addEventListener('click', function (e) {
   var f = actions[t.dataset.act]; if (f) f(t);
 });
 document.addEventListener('input', function (e) {
+  if (e.target.dataset && (e.target.dataset.mtn || e.target.dataset.mtv) && S.mp && S.mp.ent) { var id = e.target.dataset.mtn || e.target.dataset.mtv, en = S.mp.ent[id] || (S.mp.ent[id] = {}); if (e.target.dataset.mtn) en.note = e.target.value; else en.value = e.target.value; return; }
   if (e.target.id === 'f-val') {
     S.pv.value = e.target.value;
     var m = flowMsg(S.pv.value), box = document.getElementById('fmsg'), sb = document.getElementById('savebtn');
@@ -1459,6 +1538,7 @@ if ('serviceWorker' in navigator) {
     if (document.querySelector('.busy')) return;                                           // لسه بنحمّل: استنى
     var v = S.view, admin = S.me && S.me.role === 'admin';
     if (document.querySelector('.cd')) return;                                            // العد التنازلي شغال: استنى
+    if (v === 'maintSec' || v === 'maintLog') return actions.mtMenu();
     if (v === 'maintPump') return actions.toMaint();
     if (v === 'maint') return actions.toHub();
     if (v === 'pump') return actions.toPumps();

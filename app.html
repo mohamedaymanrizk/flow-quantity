@@ -35,7 +35,7 @@ input:disabled{background:var(--neu);color:var(--tx3)}
 :root{color-scheme:light dark}
 textarea{width:100%;border-radius:12px;border:.5px solid var(--bd2);background:var(--card);color:var(--tx);padding:10px 12px;font:inherit;font-size:16px;resize:vertical}
 textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
-input[type=date],input[type=datetime-local],input[type=time]{direction:ltr;text-align:right;color-scheme:light dark}
+input[type=date],input[type=month],input[type=datetime-local],input[type=time]{direction:ltr;text-align:right;color-scheme:light dark}
 input[type=date]::-webkit-calendar-picker-indicator,input[type=datetime-local]::-webkit-calendar-picker-indicator{opacity:.75}
 @media (prefers-color-scheme:dark){input[type=date]::-webkit-calendar-picker-indicator,input[type=datetime-local]::-webkit-calendar-picker-indicator{filter:invert(1)}}
 select{color-scheme:light dark}
@@ -538,12 +538,19 @@ function brand() { return (CFG.SCRIPT_URL === 'DEMO' ? '<div class="banner" styl
 function vLogin() {
   var L = S.login, adm = L.role === 'admin';
   return '<div class="screen"><div class="card" style="flex:1;display:flex;flex-direction:column">' + brand() +
-    '<div class="seg seg3"><button class="' + (L.role === 'operator' ? 'on' : '') + '" data-act="role" data-v="operator">مشغل</button><button class="' + (adm ? 'on' : '') + '" data-act="role" data-v="admin">مهندس</button><button class="' + (L.role === 'viewer' ? 'on' : '') + '" data-act="role" data-v="viewer">متابعة</button></div>' + (adm ? '' : '<p class="hint" style="margin:0 0 6px">نوع الحساب الفعلي بيتحدد لما المسؤول يوافق على طلبك.</p>') +
-    '<label for="f-name">الاسم الثنائي</label><input id="f-name" type="text" autocomplete="name" value="' + h(L.name) + '">' +
-    '<div id="gbtn" class="gbtn"></div>' + (L.email ? '<div class="emailchip">' + h(L.email) + '</div>' : '') +
-    (adm ? '<label for="f-pw">كلمة سر المسؤولين</label><input id="f-pw" type="password" autocomplete="current-password">' : '') +
-    '<div class="err" id="err"></div><div class="sp"></div>' +
-    '<button class="btn primary" data-act="submitReg" style="margin-top:20px">تقديم الطلب</button></div></div>';
+    '<div class="seg seg3"><button class="' + (L.role === 'operator' ? 'on' : '') + '" data-act="role" data-v="operator">مشغل</button><button class="' + (adm ? 'on' : '') + '" data-act="role" data-v="admin">مهندس</button><button data-act="openPub" data-v="viewer">متابعة</button></div>' +
+    (adm ?
+      '<label for="f-em">البريد الإلكتروني</label><input id="f-em" type="email" inputmode="email" dir="ltr" style="text-align:right" autocomplete="username" autocapitalize="off" value="' + h(L.em || '') + '">' +
+      '<label for="f-ep">كلمة مرور الحساب</label><input id="f-ep" type="password" autocomplete="current-password">' +
+      '<label for="f-name">اسم المهندس</label><input id="f-name" type="text" autocomplete="name" value="' + h(L.name) + '">' +
+      '<label for="f-pw">كلمة سر المسؤولين <small style="color:var(--tx3)">(أول مرة بس)</small></label><input id="f-pw" type="password" autocomplete="off">' +
+      '<div class="err" id="err"></div><button class="btn primary" data-act="emailLogin" style="margin-top:14px">دخول</button>' +
+      '<p class="hint" style="margin:14px 0 6px;text-align:center">أو بحساب جوجل</p><div id="gbtn" class="gbtn"></div>' + (L.email ? '<div class="emailchip">' + h(L.email) + '</div><button class="btn" data-act="submitReg" style="margin-top:10px">تقديم الطلب</button>' : '') + '<div class="sp"></div></div></div>' :
+      '<p class="hint" style="margin:0 0 6px">نوع الحساب الفعلي بيتحدد لما المسؤول يوافق على طلبك.</p>' +
+      '<label for="f-name">الاسم الثنائي</label><input id="f-name" type="text" autocomplete="name" value="' + h(L.name) + '">' +
+      '<div id="gbtn" class="gbtn"></div>' + (L.email ? '<div class="emailchip">' + h(L.email) + '</div>' : '') +
+      '<div class="err" id="err"></div><div class="sp"></div>' +
+      '<button class="btn primary" data-act="submitReg" style="margin-top:20px">تقديم الطلب</button></div></div>');
 }
 function vPending() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--warn)">' + ic('hour', 40) + '</div><h2>طلبك قيد المراجعة</h2><p>هتظهر النتيجة هنا أول ما المسؤول يرد.</p><button class="btn sm" style="margin-top:22px" data-act="logout">تسجيل خروج / تبديل الحساب</button></div></div>'; }
 function vRejected() { return '<div class="screen"><div class="center"><div class="big" style="color:var(--bad)">' + ic('useroff', 40) + '</div><h2>تم رفض طلبك</h2><p>تواصل مع المسؤول أو قدّم طلب جديد.</p><button class="btn primary" data-act="reRequest">تقديم طلب جديد</button><button class="btn sm" style="margin-top:22px" data-act="logout">تسجيل خروج / تبديل الحساب</button></div></div>'; }
@@ -697,7 +704,7 @@ function vMaintPump() {
   var info = M.pump ? '<div class="stat"><small>إجمالي ساعات التشغيل المسجّلة</small><b>' + (st.totalHM || hm(st.totalHours)) + ' <span>ساعة:دقيقة</span></b></div>' : '';
   if (M.pump && st.status === 'maintenance') info += maintCard(st.maintSince, st.maintReason, '');
   var ab = '';
-  if (adm && M.pump) ab = '<div class="grid2" style="margin:10px 0 0"><button class="btn sm" data-act="mtBase">الرصيد الافتتاحي (' + (st.baseHM || hm(st.baseHours)) + ' س)</button>' +
+  if (adm && M.pump) ab = '<div class="grid2" style="margin:10px 0 0"><button class="btn sm" data-act="mtBase">سجل (' + (st.baseHM || hm(st.baseHours)) + ' س)</button>' +
     (st.status === 'running' ? '<button class="btn sm off" data-act="mtNeedStop">تحت الصيانة</button>' : '<button class="btn sm" data-act="pumpMaintToggle">' + (st.status === 'maintenance' ? 'إنهاء الصيانة' : 'تحويل لتحت الصيانة') + '</button>') + '</div>';
   var menu = st.sections.map(function (s) {
     var c = s.count || {}, hot = c.overdue ? 'var(--bad)' : c.due ? 'var(--warn)' : '';
@@ -716,7 +723,7 @@ function vMaintSec() {
   var items = sec.items.map(function (i) {
     var l = LV[i.level] || LV.gray, e = ent[i.id] || {};
     var flag = i.flag ? '<span class="chip ' + MT_STC[i.flag] + '" style="margin-inline-start:6px">' + MT_ST[i.flag] + (i.flagAt ? ' · ' + fD(i.flagAt) : '') + '</span>' : '';
-    return '<div class="mitem"><div class="mt2"><div class="mt">' + h(i.title) + '<small>' + h(i.eqName) + ' · ' + mtInfo(i) + (i.note ? ' · ' + h(i.note) : '') + '</small>' + flag + (i.flagNote ? '<small>ملاحظة المتابعة: ' + h(i.flagNote) + '</small>' : '') + '</div><span class="chip ' + l[0] + '">' + l[1] + '</span></div>' +
+    return '<div class="mitem"><div class="mt2"><div class="mt">' + h(i.title) + '<small>' + h(i.eqName) + ' · ' + mtInfo(i) + (i.note ? ' · ' + h(i.note) : '') + '</small>' + flag + (i.flagNote ? '<small>ملاحظة المتابعة: ' + h(i.flagNote) + '</small>' : '') + '</div>' + (i.level === 'green' ? '' : '<span class="chip ' + l[0] + '">' + l[1] + '</span>') + '</div>' +
       '<div class="stb">' + ['done', 'not_done', 'follow_up'].map(function (k) { return '<button class="' + k + (e.status === k ? ' on' : '') + '" data-act="mtSet" data-id="' + h(i.id) + '" data-s="' + k + '">' + MT_ST[k] + '</button>'; }).join('') + '</div>' +
       (i.records === 'value' ? '<input type="text" inputmode="decimal" dir="ltr" style="text-align:right;margin-top:8px" placeholder="القيمة المقاسة" data-mtv="' + h(i.id) + '" value="' + h(e.value || '') + '">' : '') +
       '<input type="text" style="margin-top:8px" placeholder="ملاحظات (اختياري)" data-mtn="' + h(i.id) + '" value="' + h(e.note || '') + '"></div>';
@@ -750,16 +757,24 @@ function vViewer() {
   if (!V) return '<div class="screen">' + top_ + '<p class="hint">جاري التحميل…</p></div>';
   function lv(label, v) { return '<div class="stat"><small>' + label + '</small><b>' + (v == null ? '--' : v) + ' <span>م</span></b></div>'; }
   function cnt(label, v, c) { return '<div class="stat" style="text-align:center;margin:0"><small>' + label + '</small><b style="' + (c ? 'color:' + c : '') + '">' + v + '</b></div>'; }
-  return '<div class="screen">' + top_ + '<p class="hint" style="margin:0 0 8px">أهلاً ' + h(me.name) + '</p>' + connLine() + lv('منسوب السحب', V.suction) + lv('منسوب الطرد', V.discharge) +
+  return '<div class="screen">' + top_ + (me.pub ? '' : '<p class="hint" style="margin:0 0 8px">أهلاً ' + h(me.name) + '</p>') + connLine() + lv('منسوب السحب', V.suction) + lv('منسوب الطرد', V.discharge) +
     '<p class="hint" style="margin:0 0 14px">' + (V.levelsAt ? 'آخر تسجيل مناسيب: ' + fD(V.levelsAt) + ' ' + fT(V.levelsAt) : 'لم تُسجّل مناسيب بعد') + '</p>' +
     '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + cnt('شغالة', V.running, 'var(--ok)') + cnt('جاهزة للتشغيل', V.ready) + cnt('تحت الصيانة', V.maintenance, 'var(--warn)') + '</div><p class="hint" style="margin:8px 0 0">إجمالي مضخات المحطة: ' + (V.total || 11) + ' (شغالة + جاهزة + تحت الصيانة).</p>' +
-    '<p class="hint">آخر تحديث للبيانات: ' + (V.updatedAt ? fT(V.updatedAt) : '--') + '</p><div class="sp"></div><button class="btn" data-act="vwRefresh">تحديث</button><button class="btn sm" style="align-self:center;margin-top:14px" data-act="logout">تسجيل خروج</button></div>';
+    '<p class="hint">آخر تحديث للبيانات: ' + (V.updatedAt ? fT(V.updatedAt) : '--') + '</p><div class="sp"></div><button class="btn" data-act="vwRefresh">تحديث</button><button class="btn sm" style="align-self:center;margin-top:14px" data-act="' + (me.pub ? 'pubBack' : 'logout') + '">' + (me.pub ? 'رجوع لشاشة الدخول' : 'تسجيل خروج') + '</button></div>';
 }
 function vwLoad() { return api('viewerSummary').then(function (r) { if (r.ok) { S.vw = r; if (S.view === 'viewer') render(); } else if (!S.vw) notice(h(r.error)); }); }
 setInterval(function () { if (S.view === 'viewer' && !document.hidden) vwLoad(); }, 60000);
 function showReport(w, r) {
   if (w && r.html) { try { w.document.open(); w.document.write(r.html); w.document.close(); return; } catch (e) { /* نكمل بالرابط */ } }
   if (w) w.location.href = r.url; else window.open(r.url, '_blank');
+}
+function repPick(title, label, inputHtml, run) {
+  var d = modal('<div class="msg"><b>' + title + '</b></div><label for="rp-in">' + label + '</label>' + inputHtml + '<div id="rp-err" class="mbox bad" style="display:none;margin-top:8px"></div><div class="grid2" style="margin-top:12px"><button class="btn primary" data-m="go">إنشاء التقرير</button><button class="btn" data-m="x">إلغاء</button></div>');
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'x') return d.remove();
+    var err = run(d.querySelector('#rp-in').value); if (err) { var x = d.querySelector('#rp-err'); x.textContent = err; x.style.display = ''; return; }
+    d.remove();
+  });
 }
 function openReport(act, text, data) {
   if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, text);
@@ -772,7 +787,7 @@ function vDailyRep() {
     '<button class="tile" data-act="drType" data-t="flow"><span class="ico">' + ic('gauge', 24) + '</span><span class="t">تقرير الفلو وساعات التشغيل<small>التدفق والمحبس والساعات والكمية</small></span></button></div></div>';
   return '<div class="screen">' + hdr + '<div class="mbox good"><b>' + (D.type === 'flow' ? 'تقرير الفلو وساعات التشغيل' : 'تقرير درجات الحرارة والاهتزازات') + '</b></div>' +
     '<label for="dr-day">تاريخ التقرير</label><input id="dr-day" type="date" max="' + dayKeyNow() + '" value="' + h(D.day) + '">' +
-    '<p class="hint">هيظهر التقرير للمعاينة، ومنه تنزل PDF أو Excel (CSV).</p><div class="sp"></div><button class="btn primary" data-act="drOpen">معاينة التقرير</button></div>';
+    '<p class="hint">هيظهر التقرير للمعاينة، ومنه تنزل PDF أو Excel.</p><div class="sp"></div><button class="btn primary" data-act="drOpen">معاينة التقرير</button></div>';
 }
 function vLog() {
   var it = S.logItems || [];
@@ -831,6 +846,7 @@ function onCred(resp) {
 }
 function syncLoginFields() {
   var n = document.getElementById('f-name'); if (n) S.login.name = n.value;
+  var e = document.getElementById('f-em'); if (e) S.login.em = e.value;
 }
 function setErr(t) { var e = document.getElementById('err'); if (e) e.textContent = t || ''; }
 
@@ -906,6 +922,27 @@ var actions = {
   },
   retry: function () { go('boot'); boot(); },
   role: function (t) { syncLoginFields(); S.login.role = t.dataset.v; render(); },
+  openPub: function () { S.me = { name: 'زائر', role: 'viewer', status: 'approved', pub: true }; S.vw = null; go('viewer'); vwLoad(); },
+  pubBack: function () { S.me = null; S.vw = null; go('login'); },
+  emailLogin: function () {
+    syncLoginFields();
+    var em = (S.login.em || '').trim(), ep = (document.getElementById('f-ep') || {}).value || '', nm = (S.login.name || '').trim(), pw = (document.getElementById('f-pw') || {}).value || '';
+    if (!em || !ep) return setErr('اكتب البريد وكلمة مرور الحساب.');
+    if (!window.FB) return toast('التطبيق لسه بيتحمّل… استنى ثواني واضغط تاني');
+    if (S.fly) return; S.fly = true; busy(true, 'لحظة…');
+    var done = function (msg) { S.fly = false; busy(false); if (msg) setErr(msg); };
+    window.FB.signInEmail({ email: em, password: ep }).then(function (r) {
+      if (!r.ok) return done(r.error);
+      return api('login', {}).then(function (res) {
+        if (!res.ok) return done(res.error);
+        S.session = res.session; LS.set('session', res.session); S.login.email = res.email || em;
+        if (res.status !== 'none') { done(); return routeByStatus(res); }
+        if (nm.length < 2) { done(); S.me = res; render(); return setErr('اكتب اسم المهندس.'); }
+        if (!pw) return done('اكتب كلمة سر المسؤولين (أول مرة بس).');
+        return api('register', { name: nm, role: 'admin', password: pw }).then(function (r2) { if (!r2.ok) return done(r2.error); done(); routeByStatus(r2); });
+      });
+    });
+  },
   submitReg: function () {
     syncLoginFields();
     var L = S.login, pw = document.getElementById('f-pw');
@@ -1104,7 +1141,7 @@ var actions = {
     api('changePassword', { oldPassword: o, newPassword: n1, newPassword2: n2 }).then(function (r) { progress(false); if (!r.ok) return setErr(r.error); toast('تم تغيير كلمة السر'); actions.toAdmin(); });
   },
   openDrive: function () { toast('جاري فتح الدرايف…'); api('driveLinks').then(function (r) { if (!r.ok) return notice(h(r.error)); window.open(r.month, '_blank'); }); },
-  toMaint: function () { S.mt = null; go('maint'); api('maintOverview').then(function (r) { if (!r.ok) { S.mt = []; if (S.view === 'maint') render(); return notice(h(r.error)); } S.mt = r.list; if (S.view === 'maint') render(); }); },
+  toMaint: function () { if (!S.me || S.me.role !== 'admin') return; S.mt = null; go('maint'); api('maintOverview').then(function (r) { if (!r.ok) { S.mt = []; if (S.view === 'maint') render(); return notice(h(r.error)); } S.mt = r.list; if (S.view === 'maint') render(); }); },
   maintOpen: function (t) { S.pump = Number(t.dataset.n); S.mp = { pump: S.pump, st: null, sec: '', ent: {}, at: '', lg: null }; go('maintPump'); mtLoad(); },
   mtMenu: function () { S.mp.ent = {}; S.mp.at = ''; go('maintPump'); mtLoad(true); },
   mtSec: function (t) { S.mp.sec = t.dataset.p; S.mp.ent = {}; S.mp.at = ''; go('maintSec'); },
@@ -1159,7 +1196,7 @@ var actions = {
     d.addEventListener('click', function (e) { if (e.target.closest('[data-m]')) d.remove(); });
   },
   mtBase: function () {
-    var d = modal('<div class="msg"><b>الرصيد الافتتاحي لساعات التشغيل</b><br><small style="color:var(--tx2)">ساعات تشغيل المضخة قبل ما نبدأ نسجّل في التطبيق. بتتجمع مع الساعات المسجّلة، ومش بتتصفّر أبداً.</small></div><label>الساعات (مثال 120 أو 120:30)</label><input type="text" inputmode="decimal" dir="ltr" style="text-align:right" id="mt-base" value="' + h(S.mp.st.baseHours) + '"><div class="err" id="mt-err"></div><div class="grid2" style="margin-top:10px"><button class="btn primary" data-m="save">حفظ</button><button class="btn" data-m="no">إلغاء</button></div>');
+    var d = modal('<div class="msg"><b>سجل</b><br><small style="color:var(--tx2)">ساعات تشغيل المضخة قبل ما نبدأ نسجّل في التطبيق. بتتجمع مع الساعات المسجّلة، ومش بتتصفّر أبداً.</small></div><label>الساعات (مثال 120 أو 120:30)</label><input type="text" inputmode="decimal" dir="ltr" style="text-align:right" id="mt-base" value="' + h(S.mp.st.baseHours) + '"><div class="err" id="mt-err"></div><div class="grid2" style="margin-top:10px"><button class="btn primary" data-m="save">حفظ</button><button class="btn" data-m="no">إلغاء</button></div>');
     d.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'no') return d.remove();
       var v = normNum(d.querySelector('#mt-base').value), n = parseHM(v), err = d.querySelector('#mt-err');
@@ -1182,8 +1219,19 @@ var actions = {
     });
   },
   vwRefresh: function () { vwLoad(); toast('جاري التحديث…'); },
-  makeWeekReport: function () { openReport('weekReport', 'جاري إنشاء تقرير الأسبوع… ثواني'); },
-  makeMaintReport: function () { openReport('maintReport', 'جاري إنشاء تقرير الصيانة… ثواني'); },
+  makeWeekReport: function () {
+    var def = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    repPick('تقرير الأسبوع', 'تاريخ بداية الأسبوع (7 أيام من التاريخ ده)', '<input id="rp-in" type="date" max="' + dayKeyNow() + '" value="' + def + '">', function (v) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return 'اختار تاريخ بداية الأسبوع.'; if (v > dayKeyNow()) return 'لا يمكن اختيار تاريخ في المستقبل.';
+      openReport('weekReport', 'جاري إنشاء تقرير الأسبوع… ثواني', { start: v });
+    });
+  },
+  makeMaintReport: function () {
+    repPick('تقرير الصيانة (يوم واحد)', 'تاريخ التقرير', '<input id="rp-in" type="date" max="' + dayKeyNow() + '" value="' + dayKeyNow() + '">', function (v) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return 'اختار تاريخ التقرير.'; if (v > dayKeyNow()) return 'لا يمكن اختيار تاريخ في المستقبل.';
+      openReport('maintReport', 'جاري إنشاء تقرير الصيانة… ثواني', { day: v });
+    });
+  },
   toDaily: function () { S.dr = S.dr || { type: '', day: dayKeyNow() }; S.dr.type = ''; S.dr.day = dayKeyNow(); go('dailyRep'); },
   drType: function (t) { S.dr.type = t.dataset.t; render(); },
   drBack: function () { if (S.dr.type) { S.dr.type = ''; render(); } else go('admin'); },
@@ -1194,8 +1242,11 @@ var actions = {
     openReport(S.dr.type === 'flow' ? 'flowDayReport' : 'thermDayReport', 'جاري تجهيز التقرير… ثواني', { day: day });
   },
   makeReport: function () {
-    if (S.fly) return; var w = window.open('', '_blank'); S.fly = true; busy(true, 'جاري إنشاء التقرير… ثواني');
-    api('monthReport', {}).then(function (r) { S.fly = false; busy(false); if (!r.ok) { if (w) w.close(); return notice(h(r.error)); } showReport(w, r); });
+    var c = dayKeyNow(), y = +c.slice(0, 4), m = +c.slice(5, 7), pm = m === 1 ? (y - 1) + '-12' : y + '-' + ('0' + (m - 1)).slice(-2);
+    repPick('تقرير الشهر', 'الشهر', '<input id="rp-in" type="month" max="' + c.slice(0, 7) + '" value="' + pm + '">', function (v) {
+      if (!/^\d{4}-\d{2}$/.test(v)) return 'اختار الشهر.'; if (v > c.slice(0, 7)) return 'لا يمكن اختيار شهر في المستقبل.';
+      openReport('monthReport', 'جاري إنشاء التقرير… ثواني', { month: v });
+    });
   }
 };
 function syncEdit() {
@@ -1232,7 +1283,7 @@ function vHub() {
     '<div class="hubgrid"><button class="tile" data-act="toPumps"><span class="ico">' + ic('gauge', 24) + '</span><span class="t">التصرف وعدد الساعات<small>تشغيل وفصل المضخات وقراءة العداد</small></span></button>' +
     '<button class="tile" data-act="toLevels"><span class="ico">' + ic('hist', 24) + '</span><span class="t">المناسيب والجهود<small>تسجيل كل ساعة</small></span></button>' +
     '<button class="tile" data-act="toTherm"><span class="ico">' + ic('hour', 24) + '</span><span class="t">درجات الحرارة والاهتزازات والتيار<small>كل ساعتين · المضخات الشغالة</small></span></button>' +
-    '<button class="tile" data-act="toMaint"><span class="ico">' + ic('hist', 24) + '</span><span class="t">الصيانة الميكانيكية<small>الخطة وساعات التشغيل وتسجيل التنفيذ</small></span></button>' +
+    (adm ? '<button class="tile" data-act="toMaint"><span class="ico">' + ic('hist', 24) + '</span><span class="t">الصيانة الميكانيكية<small>الخطة وساعات التشغيل وتسجيل التنفيذ</small></span></button>' : '') +
     (adm ? '<button class="tile" data-act="toAlarms"><span class="ico">' + ic('alert', 24) + '</span><span class="t">سجل الإنذارات<small>حرارة واهتزاز وتيار</small></span></button>' : '') + '</div>' +
     '<div class="sp"></div>' + (crewOk() || adm ? '<div class="crewbar" style="margin-top:16px' + (nt.on ? '' : ';border:1px solid var(--bad,#e5484d)') + '"><span>تنبيهات المواعيد' + (nt.on ? ' <b style="color:var(--ok,#2ea043)">· مفعّلة</b>' : ' <b style="color:var(--bad,#e5484d)">· غير مفعّلة</b>') + '<br><small style="color:var(--tx2)">' + (nt.needInstall ? 'على الآيفون لازم تثبّت التطبيق على الشاشة الرئيسية الأول (مشاركة ثم إضافة إلى الشاشة الرئيسية).' : nt.on ? 'بتوصلك من السيرفر حتى لو التطبيق مقفول.' : 'فعّلها عشان توصلك مواعيد التسجيل حتى لو التطبيق مقفول.') + '</small></span><button class="btn sm" data-act="notifToggle">' + (nt.on ? 'إيقاف' : 'تفعيل الآن') + '</button></div>' : '') +
     (adm ? '' : '<button class="btn sm" style="align-self:center;margin-top:14px" data-act="logout">تسجيل خروج</button>') + '</div>';
@@ -1300,7 +1351,7 @@ function vLevels() {
   var fields = fld('lv-suc', 'منسوب السحب (م)', L.suction, LIMS.suction) + fld('lv-dis', 'منسوب الطرد (م)', L.discharge, LIMS.discharge);
   MVG.forEach(function (g, i) { if (g.some(function (p) { return L.sel.indexOf(p) >= 0; })) fields += fld('lv-mv' + (i + 1), 'جهد المتوسط (kV) — مضخات ' + g.filter(function (p) { return L.sel.indexOf(p) >= 0; }).join('، '), L.mv[i + 1], LIMS.mv); });
   fields += fld('lv-lv', 'جهد المنخفض (فولت)', L.lv, LIMS.lv);
-  return '<div class="screen">' + hdr + connLine() + lvLatestBox(st.latest) + '<div class="slotline"><span>تحديث القراءة (بتتحفظ آخر قيمة بس)</span><span>وردية ' + h(st.shift && st.shift.label || '') + '</span></div>' +
+  return '<div class="screen">' + hdr + connLine() + '<div class="slotline"><span>تحديث القراءة (بتتحفظ آخر قيمة بس)</span><span>وردية ' + h(st.shift && st.shift.label || '') + '</span></div>' +
     '<label>اختر المضخات الشغالة</label><div class="chips">' + chips + '</div><div class="mbox" id="lv-match"></div>' + fields +
     '<div class="sp"></div><button class="btn off" id="lv-save" data-act="lvSave" style="margin-top:18px">تحديث وإنشاء التقرير</button></div>';
 }
@@ -1371,7 +1422,7 @@ setInterval(notifTick, 30000);
 /* تفعيل إجباري للتنبيهات: بعد الدخول يظهر طلب التفعيل مرة كل جلسة لحد ما يتفعّل، وفي الشاشة الرئيسية شريط أحمر دايم لو لسه مش مفعّلة */
 var pushAsked = false;
 setInterval(function () {
-  if (!S.me || S.view !== 'hub' || S.me.status !== 'approved' || (S.me.role !== 'admin' && S.me.role !== 'operator')) return;
+  if (!S.me || ['hub', 'shift', 'pumps'].indexOf(S.view) < 0 || S.me.status !== 'approved' || (S.me.role !== 'admin' && S.me.role !== 'operator')) return;
   var n = notifState();
   if (n.on) { if (!pushAsked && !sessionStorage.getItem('fq-push-sync')) { try { sessionStorage.setItem('fq-push-sync', '1'); } catch (e) { /* ignore */ } api('pushEnable'); } return; } /* تجديد التصريح بصمت */
   if (pushAsked || !n.supported || n.perm === 'denied' || document.querySelector('.ov')) return;
@@ -1402,8 +1453,8 @@ function tvStatusOf(p) {
   var d = tvDraft(p), a = tvFull(p, 'x105'), b = tvFull(p, 'x110'), cur = tvOk(d.cur);
   if (a && b && cur) return 'اكتملت البيانات وجاهزة للحفظ';
   var any = function (sc) { return Object.keys(d[sc]).some(function (k) { return String(d[sc][k]).length; }); };
-  if (a && !b) return 'تم تسجيل X105';
-  if (b && !a) return 'تم تسجيل X110';
+  if (a && !b) return 'تم تسجيل X110';
+  if (b && !a) return 'تم تسجيل X105';
   if (a && b) return 'تم تسجيل X105 وX110 (باقي التيار)';
   return any('x105') || any('x110') ? 'بدأ التسجيل (ناقص)' : 'لم يبدأ التسجيل';
 }
@@ -1437,7 +1488,7 @@ function vThermPump() {
     return '<div class="tvsec"><h3>' + title + '</h3>' +
       (d.msg[sc] ? '<div class="fnote">' + h(d.msg[sc]) + '</div>' : '') + '<div class="fnote">اكتب قيم القناة من الشاشة، وراجع الأرقام قبل الحفظ.</div>' + tvFieldsHtml(p, sc) + '</div>';
   }
-  return '<div class="screen">' + hdr + '<div class="mbox" id="tv-status"></div>' + sec('x105', 'X105') + sec('x110', 'X110') +
+  return '<div class="screen">' + hdr + '<div class="mbox" id="tv-status"></div>' + sec('x110', 'X105') + sec('x105', 'X110') +
     '<div class="tvsec" id="tv-cur-sec" style="display:none"><h3>متوسط التيار (A)</h3><div class="tvrow"><input id="tv-cur" type="text" inputmode="decimal" dir="ltr" style="text-align:right" autocomplete="off" value="' + h(d.cur || '') + '"><small>النطاق الطبيعي من 150 إلى 210 أمبير</small><div class="tvwarn" id="tv-cur-w"></div></div></div>' +
     '<div class="mbox" id="tv-sum" style="display:none"></div><button class="btn off" id="tv-save" data-act="tvSave" style="margin-top:12px">حفظ البيانات</button></div>';
 }
@@ -1513,41 +1564,30 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ---------- زر الرجوع في التليفون ----------
-   كل ضغطة رجوع بترجّعك خطوة جوه التطبيق (أو تقفل النافذة المفتوحة). من الشاشة الرئيسية بيسألك تخرج ولا لأ،
-   ومهما ضغطت رجوع ورا بعض التطبيق مش بيخرج غير لما تأكد "خروج". */
+   كل ضغطة رجوع بترجّعك خطوة جوه التطبيق (أو تقفل النافذة المفتوحة). من الشاشة الرئيسية الرجوع بيخرج مباشرة من غير سؤال. */
 (function () {
-  var exiting = false, confirmBox = null;
+  var exiting = false;
   function guard() { try { history.pushState({ fq: 'guard' }, ''); } catch (e) { /* ignore */ } }
   try { history.replaceState({ fq: 'base' }, ''); } catch (e) { /* ignore */ }
   guard();
-  function askExit() {
-    if (confirmBox) return;
-    var d = modal('<div class="msg">تخرج من التطبيق؟</div><div style="display:flex;gap:10px"><button class="btn" data-m="stay" style="flex:1">البقاء</button><button class="btn primary" data-m="exit" style="flex:1">خروج</button></div>');
-    confirmBox = d;
-    d.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-m]'); if (!b) return;
-      d.remove(); confirmBox = null;
-      if (b.dataset.m === 'exit') { exiting = true; try { history.go(-2); } catch (x) { /* ignore */ } try { window.close(); } catch (y) { /* ignore */ } }
-    });
-  }
+  function leave() { exiting = true; try { history.go(-2); } catch (x) { /* ignore */ } try { window.close(); } catch (y) { /* ignore */ } }
   window.addEventListener('popstate', function () {
     if (exiting) return;
     guard();                                    // نفضل دايماً فوق نقطة أمان، فالرجوع مش بيطلعنا بالغلط
-    if (confirmBox) return;                     // سؤال الخروج ظاهر: الرجوع ما بيعملش حاجة
     var ov = document.querySelector('.ov'); if (ov) return ov.remove();                   // أي رسالة/نافذة: تتقفل
     if (document.querySelector('.busy')) return;                                           // لسه بنحمّل: استنى
-    var v = S.view, admin = S.me && S.me.role === 'admin';
     if (document.querySelector('.cd')) return;                                            // العد التنازلي شغال: استنى
-    if (v === 'maintSec' || v === 'maintLog') return actions.mtMenu();
-    if (v === 'maintPump') return actions.toMaint();
-    if (v === 'maint') return actions.toHub();
-    if (v === 'pump') return actions.toPumps();
-    if (v === 'requests' || v === 'users' || v === 'edit' || v === 'pw' || v === 'log') return actions.toAdmin();
-    if (v === 'thermPump') return actions.toTherm();
-    if (v === 'pumps' || v === 'levels' || v === 'therm' || v === 'alarms') return actions.toHub();
+    var v = S.view, admin = S.me && S.me.role === 'admin';
+    var back = {
+      maintSec: 'mtMenu', maintLog: 'mtMenu', maintPump: 'toMaint', maint: 'toHub', pump: 'toPumps', thermPump: 'toTherm',
+      requests: 'toAdmin', users: 'toAdmin', edit: 'toAdmin', pw: 'toAdmin', log: 'toAdmin',
+      pumps: 'toHub', levels: 'toHub', therm: 'toHub', alarms: 'toHub', dailyRep: 'drBack'
+    }[v];
+    if (back && actions[back]) return actions[back]();
     if (v === 'shift' && crewOk()) return actions.toHub();
     if (v === 'hub' && admin) return actions.toAdmin();
-    askExit();
+    if (v === 'viewer' && S.me && S.me.pub) return actions.pubBack();
+    leave();                                    // الشاشة الرئيسية: خروج من غير رسالة تأكيد
   });
 })();
 

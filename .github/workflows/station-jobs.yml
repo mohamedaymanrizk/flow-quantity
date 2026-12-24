@@ -11,12 +11,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install firebase-admin
-        run: npm install --no-save firebase-admin
+      - name: Install dependencies
+        run: npm install --no-save firebase-admin playwright && npx playwright install chromium
       - name: Run node station-jobs.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DRIVE_UPLOAD_URL: ${{ secrets.DRIVE_UPLOAD_URL }}
           DRIVE_UPLOAD_KEY: ${{ secrets.DRIVE_UPLOAD_KEY }}
         run: node station-jobs.mjs
- 
